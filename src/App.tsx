@@ -1,0 +1,306 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { LaunchSequence } from './components/launch/LaunchSequence';
+import { AuthLandingPage } from './components/auth/AuthLandingPage';
+import { ProfileSetupPage } from './components/auth/ProfileSetupPage';
+import { AppShell } from './components/layout/AppShell';
+import { HomeOverview } from './components/modules/HomeOverview';
+import { CareerRoadmapDashboard } from './components/modules/CareerRoadmapDashboard';
+import { SkillIntelligenceDashboard } from './components/modules/SkillIntelligenceDashboard';
+import { LearningHubDashboard } from './components/modules/LearningHubDashboard';
+import { PracticeArenaDashboard } from './components/modules/PracticeArenaDashboard';
+import { AIInterviewStudioDashboard } from './components/modules/AIInterviewStudioDashboard';
+import { ProjectIntelligenceDashboard } from './components/modules/ProjectIntelligenceDashboard';
+import { PlacementHubDashboard } from './components/modules/PlacementHubDashboard';
+import { CareerPassportDashboard } from './components/modules/CareerPassportDashboard';
+import { MeridianConnectDashboard } from './components/modules/MeridianConnectDashboard';
+import { MeridianDevelopersDashboard } from './components/modules/MeridianDevelopersDashboard';
+import { ModuleSkeleton } from './components/ui/Primitives';
+import { meridianApi } from './services/api';
+import {
+  CareerCategory,
+  CareerSpecialization,
+  MeridianPreferences,
+  ModuleId,
+  SessionContext,
+} from './types/meridian';
+
+const STORAGE_KEY = 'meridian_preferences_v1';
+
+const DEFAULT_PREFERENCES: MeridianPreferences = {
+  theme: 'light',
+  audioEnabled: false,
+  reducedMotionOverride: false,
+};
+
+function loadPreferences(): MeridianPreferences {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_PREFERENCES;
+    const parsed = JSON.parse(raw) as Partial<MeridianPreferences>;
+    return {
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      audioEnabled: Boolean(parsed.audioEnabled),
+      reducedMotionOverride: Boolean(parsed.reducedMotionOverride),
+    };
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
+
+function getInitialDevToken(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('devToken') || '';
+  } catch {
+    return '';
+  }
+}
+
+export const App: React.FC = () => {
+  const [preferences, setPreferences] = useState<MeridianPreferences>(loadPreferences);
+  const [showLaunch, setShowLaunch] = useState<boolean>(true);
+  const [launchKey, setLaunchKey] = useState<number>(0);
+
+  const [sessionLoaded, setSessionLoaded] = useState<boolean>(false);
+  const [session, setSession] = useState<SessionContext>({ authenticated: false });
+  const [preloadedTaxonomy, setPreloadedTaxonomy] = useState<{
+    categories: CareerCategory[];
+    specializations: CareerSpecialization[];
+  }>({ categories: [], specializations: [] });
+
+  const [editingProfile, setEditingProfile] = useState<boolean>(false);
+  const [activeModule, setActiveModule] = useState<ModuleId>('home');
+  const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
+  const [initialDevToken] = useState<string>(getInitialDevToken);
+
+  // Background preload session & career taxonomy during launch animation
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      meridianApi.getSession().catch(() => ({ authenticated: false } as SessionContext)),
+      meridianApi
+        .getCareerTaxonomy('')
+        .catch(() => ({ categories: [], specializations: [], matches: [] })),
+    ]).then(([sess, tax]) => {
+      if (!mounted) return;
+      setSession(sess);
+      if (sess.authenticated && sess.preferences) {
+        setPreferences(sess.preferences);
+      }
+      if (sess.authenticated && (sess.user?.role === 'developer' || sess.user?.role === 'admin')) {
+        setActiveModule('developers');
+      }
+      setPreloadedTaxonomy({
+        categories: tax.categories,
+        specializations: tax.specializations,
+      });
+      setSessionLoaded(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', preferences.theme);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    } catch {
+      // Storage unavailable
+    }
+  }, [preferences]);
+
+  const updatePreferences = useCallback(
+    (patch: Partial<MeridianPreferences>) => {
+      setPreferences((prev) => {
+        const next = { ...prev, ...patch };
+        if (session.authenticated) {
+          void meridianApi.savePreferences(next).catch(() => {});
+        }
+        return next;
+      });
+    },
+    [session.authenticated]
+  );
+
+  const handleAuthenticated = useCallback((ctx: SessionContext) => {
+    setSession(ctx);
+    if (ctx.preferences) {
+      setPreferences(ctx.preferences);
+    }
+    setEditingProfile(false);
+    if (ctx.user?.role === 'developer' || ctx.user?.role === 'admin') {
+      setActiveModule('developers');
+    } else {
+      setActiveModule('home');
+    }
+    // Clean URL devToken param if present
+    if (window.location.search.includes('devToken=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await meridianApi.logout();
+    } catch {
+      // ignore
+    }
+    setSession({ authenticated: false });
+    setEditingProfile(false);
+    setActiveModule('home');
+  }, []);
+
+  const handleSelectModule = useCallback(
+    (nextModule: ModuleId) => {
+      const role = session.user?.role || 'student';
+      if (nextModule === 'developers' && role !== 'developer' && role !== 'admin') {
+        return;
+      }
+      if (nextModule === activeModule) return;
+      if (preferences.reducedMotionOverride) {
+        setActiveModule(nextModule);
+        return;
+      }
+      setIsTransitioning(true);
+      setActiveModule(nextModule);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.setTimeout(() => {
+        setIsTransitioning(false);
+      }, 150);
+    },
+    [activeModule, preferences.reducedMotionOverride, session.user?.role]
+  );
+
+  const handleReplayLaunch = useCallback(() => {
+    setLaunchKey((k) => k + 1);
+    setShowLaunch(true);
+  }, []);
+
+  const renderActiveModule = () => {
+    if (isTransitioning) return <ModuleSkeleton />;
+
+    switch (activeModule) {
+      case 'home':
+        return (
+          <HomeOverview
+            session={session}
+            onSelectModule={handleSelectModule}
+            onReplayLaunch={handleReplayLaunch}
+          />
+        );
+      case 'roadmap':
+        return (
+          <CareerRoadmapDashboard
+            session={session}
+            preloadedTaxonomy={preloadedTaxonomy}
+          />
+        );
+      case 'skills':
+        return <SkillIntelligenceDashboard />;
+      case 'learning':
+        return <LearningHubDashboard />;
+      case 'practice':
+        return <PracticeArenaDashboard />;
+      case 'interview':
+        return <AIInterviewStudioDashboard />;
+      case 'projects':
+        return <ProjectIntelligenceDashboard />;
+      case 'placements':
+        return <PlacementHubDashboard />;
+      case 'passport':
+        return (
+          <CareerPassportDashboard
+            session={session}
+            onEditProfile={() => setEditingProfile(true)}
+          />
+        );
+      case 'connect':
+        return <MeridianConnectDashboard />;
+      case 'developers':
+        return <MeridianDevelopersDashboard session={session} />;
+      default:
+        return (
+          <HomeOverview
+            session={session}
+            onSelectModule={handleSelectModule}
+            onReplayLaunch={handleReplayLaunch}
+          />
+        );
+    }
+  };
+
+  const isDeveloperOrAdmin =
+    session.user?.role === 'developer' || session.user?.role === 'admin';
+  const needsProfileSetup =
+    session.authenticated &&
+    !isDeveloperOrAdmin &&
+    !session.profile?.profileCompleted;
+
+  return (
+    <>
+      {showLaunch && (
+        <LaunchSequence
+          key={launchKey}
+          audioEnabled={preferences.audioEnabled}
+          onToggleAudio={(enabled) => updatePreferences({ audioEnabled: enabled })}
+          reducedMotionOverride={preferences.reducedMotionOverride}
+          onComplete={() => setShowLaunch(false)}
+        />
+      )}
+
+      {!showLaunch && !sessionLoaded && (
+        <div className="min-h-screen bg-[var(--bg-canvas)] p-8 max-w-5xl mx-auto">
+          <ModuleSkeleton />
+        </div>
+      )}
+
+      {!showLaunch && sessionLoaded && !session.authenticated && (
+        <AuthLandingPage
+          preferences={preferences}
+          onUpdatePreferences={updatePreferences}
+          onReplayLaunch={handleReplayLaunch}
+          onAuthenticated={handleAuthenticated}
+          initialDevToken={initialDevToken}
+        />
+      )}
+
+      {!showLaunch &&
+        sessionLoaded &&
+        session.authenticated &&
+        (needsProfileSetup || editingProfile) && (
+          <ProfileSetupPage
+            session={session}
+            isEditingExisting={editingProfile && !needsProfileSetup}
+            onSaved={(updated, goToDashboard) => {
+              setSession(updated);
+              if (goToDashboard) setEditingProfile(false);
+            }}
+            onCancelEdit={() => setEditingProfile(false)}
+            onLogout={() => void handleLogout()}
+          />
+        )}
+
+      {!showLaunch &&
+        sessionLoaded &&
+        session.authenticated &&
+        !needsProfileSetup &&
+        !editingProfile && (
+          <AppShell
+            session={session}
+            activeModule={activeModule}
+            onSelectModule={handleSelectModule}
+            preferences={preferences}
+            onUpdatePreferences={updatePreferences}
+            onReplayLaunch={handleReplayLaunch}
+            onEditProfile={() => setEditingProfile(true)}
+            onLogout={() => void handleLogout()}
+          >
+            {renderActiveModule()}
+          </AppShell>
+        )}
+    </>
+  );
+};
+
+export default App;

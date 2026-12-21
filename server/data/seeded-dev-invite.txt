@@ -1,0 +1,5 @@
+MERIDIAN Local Development Seed Notice (Do not commit to production)
+Developer Code: MRD-DEV-001
+Passcode: MRD-SEC-2026
+Initial Single-Use QR Token: lWvBBTYgR3sVs5il7Anuku1kHNLun9c3
+Generate fresh QR tokens anytime with: node server/cli.mjs create-invite MRD-DEV-001

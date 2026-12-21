@@ -1,0 +1,219 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #F5F3EE;
+  --bg-surface: #FCFBF8;
+  --bg-surface-muted: #ECEAE3;
+  --bg-surface-hover: #F0EDE5;
+  --bg-sidebar: #F1EFE9;
+  --border-subtle: #E2E0D9;
+  --border-strong: #CFCBC1;
+  --text-primary: #202421;
+  --text-secondary: #5B6059;
+  --text-muted: #777B73;
+  --accent-olive: #78836B;
+  --accent-olive-strong: #5E6853;
+  --accent-olive-soft: #E8ECE2;
+  --status-success: #536B4E;
+  --status-success-bg: #E7EDE4;
+  --status-warning: #8F6D42;
+  --status-warning-bg: #F3ECE0;
+  --status-error: #8F4A44;
+  --status-error-bg: #F3E5E3;
+  --shadow-card: 0 1px 2px rgba(32, 36, 33, 0.04), 0 8px 24px rgba(32, 36, 33, 0.03);
+  --shadow-elevated: 0 4px 12px rgba(32, 36, 33, 0.06), 0 20px 44px rgba(32, 36, 33, 0.06);
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #202421;
+  --bg-surface: #272C28;
+  --bg-surface-muted: #303531;
+  --bg-surface-hover: #353B36;
+  --bg-sidebar: #1B1F1C;
+  --border-subtle: #383E39;
+  --border-strong: #4A524B;
+  --text-primary: #F5F3EE;
+  --text-secondary: #C8C8C0;
+  --text-muted: #989C94;
+  --accent-olive: #8F9C80;
+  --accent-olive-strong: #A6B397;
+  --accent-olive-soft: rgba(143, 156, 128, 0.16);
+  --status-success: #8AA884;
+  --status-success-bg: rgba(138, 168, 132, 0.16);
+  --status-warning: #C7A474;
+  --status-warning-bg: rgba(199, 164, 116, 0.16);
+  --status-error: #C97D76;
+  --status-error-bg: rgba(201, 125, 118, 0.16);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.22), 0 10px 26px rgba(0, 0, 0, 0.18);
+  --shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.32), 0 24px 52px rgba(0, 0, 0, 0.28);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition: background-color 0.35s var(--ease-apple), color 0.35s var(--ease-apple);
+}
+
+.font-display {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.font-editorial {
+  font-family: "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+}
+
+.font-mono-tech {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision Hairline Surfaces */
+.m-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: background-color 0.25s var(--ease-apple), border-color 0.25s var(--ease-apple), box-shadow 0.25s var(--ease-apple), transform 0.25s var(--ease-apple);
+}
+
+.m-surface-interactive:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-1px);
+}
+
+.m-surface-muted {
+  background-color: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Scrollbar refinement */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Cinematic Logo Light Sweep */
+@keyframes meridianShineSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes meridianFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes meridianPulseRing {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.96);
+    opacity: 0.55;
+  }
+}
+
+@keyframes waveBar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-shine {
+  animation: meridianShineSweep 1.8s var(--ease-apple) forwards;
+}
+
+.animate-fade-up {
+  animation: meridianFadeUp 0.5s var(--ease-apple) both;
+}
+
+.animate-pulse-ring {
+  animation: meridianPulseRing 3.4s ease-in-out infinite;
+}
+
+/* Skeleton shimmer */
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-line {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 25%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
