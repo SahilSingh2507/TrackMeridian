@@ -34,7 +34,7 @@ Your personal command centre.
 
 Monitor career readiness, saved roadmaps, milestones, and access dedicated workspaces from one dashboard.
 
-<img width="1314" height="735" alt="Screenshot 2026-12-21 at 12 53 00 PM" src="https://github.com/user-attachments/assets/5d16ac06-7f5c-4298-bffe-62ed129512dd" />
+<img width="1314" height="735" alt="Screenshot 2026-12-21 at 12 53 00 PM" src="https://github.com/user-attachments/assets/aaf01e03-97d4-4d68-819f-1ddcc179fa50" />
 
 
 ### 02 — Dedicated Feature Dashboards
@@ -62,7 +62,7 @@ Turn career ambitions into structured learning milestones.
 
 Track role readiness, technical progress, learning hours, and development stages through a dedicated roadmap.
 
-![Uploading Screenshot 2026-12-21 at 9.21.09 PM.png…]()
+<img width="858" height="738" alt="Screenshot 2026-12-21 at 9 21 09 PM" src="https://github.com/user-attachments/assets/52406b96-88bd-4bb3-8fab-c3df67dfc9cf" />
 
 ---
 
