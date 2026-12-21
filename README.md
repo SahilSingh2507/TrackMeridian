@@ -34,13 +34,14 @@ Your personal command centre.
 
 Monitor career readiness, saved roadmaps, milestones, and access dedicated workspaces from one dashboard.
 
-![MERIDIAN Overview](assets/01-meridian-overview.webp)
+<img width="1314" height="735" alt="Screenshot 2026-12-21 at 12 53 00 PM" src="https://github.com/user-attachments/assets/5d16ac06-7f5c-4298-bffe-62ed129512dd" />
+
 
 ### 02 — Dedicated Feature Dashboards
 
 A collection of specialized workspaces designed for different stages of career development.
 
-![MERIDIAN Workspaces](assets/02-feature-dashboards.webp)
+<img width="871" height="734" alt="Screenshot 2026-12-21 at 9 21 22 PM" src="https://github.com/user-attachments/assets/ed35df78-8d27-4084-aa96-48497dee61d0" />
 
 ### 03 — Learning Resource Hub
 
@@ -53,7 +54,7 @@ Explore resources covering:
 - Backend Engineering — Effective Go
 - Computer Architecture — From NAND to Tetris
 
-![Learning Resource Hub](assets/03-learning-resource-hub.webp)
+<img width="873" height="730" alt="Screenshot 2026-12-21 at 9 22 11 PM" src="https://github.com/user-attachments/assets/c3e292e1-7dc1-40be-b88e-c5afd55a5e34" />
 
 ### 04 — Career Roadmap Studio
 
@@ -61,7 +62,7 @@ Turn career ambitions into structured learning milestones.
 
 Track role readiness, technical progress, learning hours, and development stages through a dedicated roadmap.
 
-![Career Roadmap](assets/04-career-roadmap.webp)
+![Uploading Screenshot 2026-12-21 at 9.21.09 PM.png…]()
 
 ---
 
