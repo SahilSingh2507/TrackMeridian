@@ -81,7 +81,8 @@ export const PlacementHubDashboard: React.FC = () => {
     <div className="space-y-6 animate-fade-up">
       <EditorialBanner
         imageSrc="/images/workplace-hub.jpg"
-        imageAlt="Modern sunlit travertine corporate atrium with professionals"
+        imageAlt="Sunlit limestone technology campus atrium with olive trees"
+        visualKind="placements"
         eyebrow="Internship & Placement Hub"
         badge="Personal Application Tracker"
         title="Track real internships, placement applications, and interview loops."

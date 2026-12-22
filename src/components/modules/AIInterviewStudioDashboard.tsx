@@ -75,7 +75,8 @@ export const AIInterviewStudioDashboard: React.FC = () => {
     <div className="space-y-6 animate-fade-up">
       <EditorialBanner
         imageSrc="/images/interview-studio.jpg"
-        imageAlt="Minimalist executive studio room with oak paneling and natural daylight"
+        imageAlt="Modern oak-paneled executive interview studio in natural window light"
+        visualKind="interview"
         eyebrow="AI Interview Studio"
         badge="Executive Environment"
         title="Calm, structured mock interviews calibrated to real engineering rubrics."

@@ -31,6 +31,7 @@ import {
   StateBanner,
   SubNavTabs,
 } from '../ui/Primitives';
+import { FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 
 interface CareerRoadmapDashboardProps {
   session: SessionContext;
@@ -362,31 +363,46 @@ export const CareerRoadmapDashboard: React.FC<CareerRoadmapDashboardProps> = ({
       )}
 
       {/* TOP CAREER FIELD SELECTION & MULTIPLE ROADMAP BAR */}
-      <section className="m-surface rounded-3xl p-6 sm:p-8 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
-              Dynamic Career Roadmap Engine
+      <section className="m-surface rounded-3xl overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          <div className="lg:col-span-8 p-6 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
+                  Dynamic Career Roadmap Engine
+                </div>
+                <h2 className="font-display text-[26px] sm:text-[32px] font-semibold leading-tight">
+                  What do you want to become?
+                </h2>
+                <p className="text-[14.5px] text-[var(--text-secondary)]">
+                  Choose a career path and build your personalized roadmap.
+                </p>
+              </div>
+
+              {roadmaps.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowBuilder((v) => !v)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 cursor-pointer"
+                >
+                  {showBuilder ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{showBuilder ? 'Close Career Selector' : 'Build Another Roadmap'}</span>
+                </button>
+              )}
             </div>
-            <h2 className="font-display text-[26px] sm:text-[32px] font-semibold leading-tight">
-              What do you want to become?
-            </h2>
-            <p className="text-[14.5px] text-[var(--text-secondary)]">
-              Choose a career path and build your personalized roadmap.
-            </p>
           </div>
 
-          {roadmaps.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowBuilder((v) => !v)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 cursor-pointer"
-            >
-              {showBuilder ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-              <span>{showBuilder ? 'Close Career Selector' : 'Build Another Roadmap'}</span>
-            </button>
-          )}
+          <FeatureVisualMotion
+            kind="roadmap"
+            variant="dashboard"
+            imageSrc="/images/career-journey.jpg"
+            imageAlt="Animated MERIDIAN Career Roadmap journey"
+            priority
+            className="lg:col-span-4 min-h-[190px]"
+          />
         </div>
+
+        <div className="px-6 sm:px-8 pb-6 sm:pb-8 space-y-6">
 
         {/* Saved Roadmaps Switcher */}
         {roadmaps.length > 0 && (
@@ -742,6 +758,7 @@ export const CareerRoadmapDashboard: React.FC<CareerRoadmapDashboardProps> = ({
             )}
           </div>
         )}
+        </div>
       </section>
 
       {/* ACTIVE ROADMAP DASHBOARD */}

@@ -20,6 +20,7 @@ import {
   SessionContext,
 } from '../../types/meridian';
 import { MeridianAppIcon } from '../ui/MeridianLogo';
+import { FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 import {
   MetricTile,
   ModuleSkeleton,
@@ -203,38 +204,49 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
       )}
 
       {/* Developer Workspace Header */}
-      <section className="m-surface rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)] text-[11px] font-semibold uppercase tracking-[0.14em]">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>MERIDIAN DEVELOPERS · {developer.developerCode}</span>
+      <section className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)] text-[11px] font-semibold uppercase tracking-[0.14em]">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>MERIDIAN DEVELOPERS · {developer.developerCode}</span>
+            </div>
+            <h2 className="font-display text-[26px] sm:text-[30px] font-semibold leading-tight">
+              {developer.fullName} — {developer.designation}
+            </h2>
+            <p className="text-[14px] text-[var(--text-secondary)]">
+              Assigned Team: <strong>{developer.teamName}</strong> · Lead: {developer.teamLead} ·
+              Account Status:{' '}
+              <span className="font-semibold text-[var(--status-success)] uppercase text-[12px]">
+                {developer.accountStatus}
+              </span>
+            </p>
           </div>
-          <h2 className="font-display text-[26px] sm:text-[30px] font-semibold leading-tight">
-            {developer.fullName} — {developer.designation}
-          </h2>
-          <p className="text-[14px] text-[var(--text-secondary)]">
-            Assigned Team: <strong>{developer.teamName}</strong> · Lead: {developer.teamLead} ·
-            Account Status:{' '}
-            <span className="font-semibold text-[var(--status-success)] uppercase text-[12px]">
-              {developer.accountStatus}
-            </span>
-          </p>
+
+          <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] self-start">
+            <MeridianAppIcon size={40} />
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                Unique Developer ID
+              </div>
+              <div className="font-mono-tech text-[16px] font-bold text-[var(--text-primary)]">
+                {developer.developerCode}
+              </div>
+              <div className="text-[11.5px] text-[var(--text-muted)]">
+                Joined {developer.joiningDate}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]">
-          <MeridianAppIcon size={44} />
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-              Unique Developer ID
-            </div>
-            <div className="font-mono-tech text-[17px] font-bold text-[var(--text-primary)]">
-              {developer.developerCode}
-            </div>
-            <div className="text-[11.5px] text-[var(--text-muted)]">
-              Joined {developer.joiningDate}
-            </div>
-          </div>
-        </div>
+        <FeatureVisualMotion
+          kind="developers"
+          variant="dashboard"
+          imageSrc="/images/developer-workspace.jpg"
+          imageAlt="Animated MERIDIAN Developers team collaboration"
+          priority
+          className="lg:col-span-4 min-h-[200px]"
+        />
       </section>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

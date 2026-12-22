@@ -1,41 +1,119 @@
 import {
   AcademicInformation,
+  AptitudeDashboardData,
+  ArenaSession,
+  ArenaSubmissionResult,
   CareerCategory,
   CareerInterests,
   CareerRoadmap,
   CareerSpecialization,
+  CodeEvaluationResponse,
+  CodingProblemDetail,
+  CodingProblemSummary,
   ConnectProfile,
   DeveloperWorkspaceData,
+  DomainCoverageEntry,
   EngineeringProject,
   InterviewSession,
+  LanguageRuntimeInfo,
   LearningResource,
   MeridianPreferences,
   PlacementOpportunity,
+  PracticeCatalogData,
+  PracticeOverviewData,
   PracticeQuestion,
+  SelectedAnswerPayload,
   SessionContext,
   SkillMetric,
   WorkspaceSummary,
 } from '../types/meridian';
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, {
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  retryAfterSeconds?: number;
 
-  const data = await res.json().catch(() => ({}));
+  constructor(message: string, status: number, code?: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+const AUTH_PUBLIC_ENDPOINTS = new Set([
+  '/api/auth/session',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/request-otp',
+  '/api/auth/verify-otp',
+  '/api/auth/reset-password',
+  '/api/dev-auth/inspect-qr',
+  '/api/dev-auth/complete',
+]);
+
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+      ...options,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new ApiError(
+      'Unable to connect to the authentication service. Please try again.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    code?: string;
+    retryAfterSeconds?: number;
+  };
+
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    if (res.status === 401 && !AUTH_PUBLIC_ENDPOINTS.has(url) && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('meridian:session-expired', {
+          detail: {
+            message: data.error || 'Your session has expired. Please sign in again.',
+          },
+        })
+      );
+    }
+
+    let message = typeof data.error === 'string' && data.error.trim() ? data.error.trim() : '';
+    if (!message) {
+      if (res.status === 401) {
+        message = 'Incorrect email or password.';
+      } else if (res.status === 429) {
+        message = 'Too many attempts. Please wait a moment and try again.';
+      } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+        message = 'Unable to connect to the authentication service. Please try again.';
+      } else if (res.status >= 500) {
+        message = 'Authentication service is temporarily unavailable. Please try again shortly.';
+      } else {
+        message = 'Unable to complete your request. Please check your input and try again.';
+      }
+    }
+
+    throw new ApiError(message, res.status, data.code, data.retryAfterSeconds);
   }
   return data as T;
 }
 
 export const meridianApi = {
-  getSession: () => request<SessionContext>('/api/auth/session'),
+  getSession: () => request<SessionContext & { sessionExpired?: boolean }>('/api/auth/session'),
 
   requestOtp: (email: string, purpose: 'register' | 'reset_password') =>
     request<{
@@ -44,16 +122,21 @@ export const meridianApi = {
       isSrmInstitutional: boolean;
       eligibilityLabel: string;
       expiresInSeconds: number;
-      devPreviewOtp?: string;
+      resendCooldownSeconds: number;
     }>('/api/auth/request-otp', {
       method: 'POST',
       body: JSON.stringify({ email, purpose }),
     }),
 
-  verifyOtp: (email: string, verificationId: string, code: string) =>
+  verifyOtp: (
+    email: string,
+    verificationId: string,
+    code: string,
+    purpose?: 'register' | 'reset_password'
+  ) =>
     request<{ verified: boolean; verificationId: string; email: string }>('/api/auth/verify-otp', {
       method: 'POST',
-      body: JSON.stringify({ email, verificationId, code }),
+      body: JSON.stringify({ email, verificationId, code, purpose }),
     }),
 
   register: (email: string, password: string, verificationId: string) =>
@@ -243,6 +326,143 @@ export const meridianApi = {
       method: 'POST',
       body: JSON.stringify({ questionId, selectedIndex }),
     }),
+
+  getPracticeOverview: () => request<PracticeOverviewData>('/api/practice/overview'),
+  getPracticeCatalog: () => request<PracticeCatalogData>('/api/practice/catalog'),
+
+  createPracticeSession: (payload: {
+    sessionType: 'theory' | 'randomized' | 'aptitude';
+    mode?: string;
+    title?: string;
+    categoryId?: string;
+    domainIds?: string[];
+    excludeDomainIds?: string[];
+    topicNames?: string[];
+    difficulty?: string;
+    questionCount?: number;
+    timeLimitMinutes?: number;
+    negativeMarking?: number;
+    cutoffPercent?: number;
+    presetId?: string;
+    sectionDistribution?: Record<string, number>;
+  }) =>
+    request<{ session: ArenaSession }>('/api/practice/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getPracticeSession: (sessionId: string) =>
+    request<{ session: ArenaSession }>(`/api/practice/sessions/${sessionId}`),
+
+  savePracticeAnswer: (
+    sessionId: string,
+    payload: {
+      questionId: string;
+      selectedAnswer?: SelectedAnswerPayload;
+      markedForReview?: boolean;
+      timeSpentSeconds?: number;
+    }
+  ) =>
+    request<{ ok: boolean }>(`/api/practice/sessions/${sessionId}/answer`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  submitPracticeSession: (
+    sessionId: string,
+    payload: {
+      answers?: Record<string, { selectedAnswer: SelectedAnswerPayload; timeSpentSeconds?: number }>;
+      timeSpentSeconds?: number;
+    }
+  ) =>
+    request<{ result: ArenaSubmissionResult }>(`/api/practice/sessions/${sessionId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getCodingProblems: (filters?: {
+    category?: string;
+    difficulty?: string;
+    language?: string;
+    q?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.category) params.set('category', filters.category);
+    if (filters?.difficulty) params.set('difficulty', filters.difficulty);
+    if (filters?.language) params.set('language', filters.language);
+    if (filters?.q) params.set('q', filters.q);
+    return request<{
+      problems: CodingProblemSummary[];
+      runtimes: Record<string, LanguageRuntimeInfo>;
+      stats: {
+        totalProblems: number;
+        attemptedCount: number;
+        solvedCount: number;
+        submissionCount: number;
+        accuracy: number | null;
+        difficultySolved: Record<string, number>;
+        topicSolved: Record<string, number>;
+        languageUsage: Record<string, number>;
+      };
+      recentSubmissions: {
+        id: string;
+        problemId: string;
+        language: string;
+        status: string;
+        passedCases: number;
+        totalCases: number;
+        executionTimeMs: number;
+        submittedAt: string;
+      }[];
+    }>(`/api/practice/coding/problems?${params.toString()}`);
+  },
+
+  getCodingProblemDetail: (problemId: string) =>
+    request<{
+      problem: CodingProblemDetail;
+      runtimes: Record<string, LanguageRuntimeInfo>;
+      submissions: {
+        id: string;
+        language: string;
+        code: string;
+        mode: string;
+        status: string;
+        passedCases: number;
+        totalCases: number;
+        executionTimeMs: number;
+        submittedAt: string;
+      }[];
+    }>(`/api/practice/coding/problems/${problemId}`),
+
+  runCodingCode: (payload: {
+    problemId: string;
+    language: string;
+    code: string;
+    customInput?: string;
+  }) =>
+    request<CodeEvaluationResponse>('/api/practice/coding/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  submitCodingSolution: (payload: {
+    problemId: string;
+    language: string;
+    code: string;
+  }) =>
+    request<CodeEvaluationResponse>('/api/practice/coding/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getDomainCoverage: () =>
+    request<{
+      primaryRoadmap: PracticeOverviewData['personalization']['primaryRoadmap'];
+      completedMilestonesCount: number;
+      entries: DomainCoverageEntry[];
+    }>('/api/practice/coverage'),
+
+  getAptitudeDashboard: () => request<AptitudeDashboardData>('/api/practice/aptitude/dashboard'),
 
   getLearning: () => request<{ resources: LearningResource[] }>('/api/learning'),
   updateLearningItem: (resourceId: string, payload: { saved?: boolean; progress?: number }) =>

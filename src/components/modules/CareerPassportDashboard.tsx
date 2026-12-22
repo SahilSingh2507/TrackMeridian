@@ -8,6 +8,7 @@ import {
   SkillMetric,
 } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
+import { FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 import { ModuleSkeleton, StateBanner, SubNavTabs } from '../ui/Primitives';
 
 interface CareerPassportDashboardProps {
@@ -141,13 +142,14 @@ export const CareerPassportDashboard: React.FC<CareerPassportDashboardProps> = (
       {activeTab === 'dossier' && (
         <div className="m-surface rounded-3xl overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-12">
-            <div className="lg:col-span-4 relative min-h-[240px] bg-[var(--bg-surface-muted)]">
-              <img
-                src="/images/passport-crest.jpg"
-                alt="Architectural stone and graphite still life"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-6 flex flex-col justify-between text-[#F5F3EE]">
+            <FeatureVisualMotion
+              kind="passport"
+              imageSrc="/images/passport-crest.jpg"
+              imageAlt="Minimalist embossed ivory portfolio dossier with bronze medallion seal"
+              priority
+              className="lg:col-span-4 min-h-[260px]"
+            >
+              <div className="absolute inset-0 bg-gradient-to-t from-[#171B18]/90 via-[#171B18]/58 to-[#171B18]/42 p-6 flex flex-col justify-between text-[#F5F3EE]">
                 <MeridianLogo size="sm" variant="dark" />
                 <div className="space-y-2">
                   <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#F5F3EE]/60 bg-[#202421] flex items-center justify-center">
@@ -168,7 +170,7 @@ export const CareerPassportDashboard: React.FC<CareerPassportDashboardProps> = (
                   </div>
                 </div>
               </div>
-            </div>
+            </FeatureVisualMotion>
 
             <div className="lg:col-span-8 p-6 sm:p-8 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">

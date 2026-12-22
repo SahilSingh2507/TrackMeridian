@@ -4,7 +4,10 @@ import {
   ArrowLeft,
   Camera,
   CheckCircle2,
+  Eye,
+  EyeOff,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
   Moon,
@@ -16,9 +19,10 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { meridianApi } from '../../services/api';
+import { ApiError, meridianApi } from '../../services/api';
 import { MeridianPreferences, SessionContext } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
+import { AmbientSpaceCanvas } from '../ui/AmbientSpaceCanvas';
 import { StateBanner } from '../ui/Primitives';
 import { meridianAudio } from '../../audio/meridianAudio';
 
@@ -28,9 +32,56 @@ interface AuthLandingPageProps {
   onReplayLaunch: () => void;
   onAuthenticated: (ctx: SessionContext) => void;
   initialDevToken?: string;
+  initialNotice?: string;
 }
 
 type StudentMode = 'signin' | 'register' | 'forgot';
+
+const APPROVED_SRM_DOMAINS = new Set([
+  'srmist.edu.in',
+  'srmuniv.edu.in',
+  'srmap.edu.in',
+  'srmuniversity.ac.in',
+  'ktr.srmist.edu.in',
+]);
+
+function validateEmailClient(raw: string, requireEligibleDomain: boolean): string | null {
+  const email = raw.trim().toLowerCase();
+  if (!email) {
+    return 'Please enter your email address.';
+  }
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) {
+    return 'Please enter a valid email address.';
+  }
+  if (!requireEligibleDomain) return null;
+
+  const domain = email.split('@')[1] || '';
+  const isSrm =
+    APPROVED_SRM_DOMAINS.has(domain) ||
+    domain.endsWith('.srmist.edu.in') ||
+    domain.endsWith('.srmap.edu.in');
+  const isGmail = domain === 'gmail.com' || domain === 'googlemail.com';
+  if (!isSrm && !isGmail) {
+    return 'Use an approved SRM institutional email (@srmist.edu.in, @srmap.edu.in, @srmuniv.edu.in) or a Gmail address (@gmail.com).';
+  }
+  return null;
+}
+
+function validatePasswordClient(pw: string): string | null {
+  if (pw.length < 8) {
+    return 'Password must be at least 8 characters long.';
+  }
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) {
+    return 'Password must include both letters and at least one number.';
+  }
+  return null;
+}
+
+function formatCountdown(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
 
 export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   preferences,
@@ -38,21 +89,25 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   onReplayLaunch,
   onAuthenticated,
   initialDevToken = '',
+  initialNotice = '',
 }) => {
   // Option A — Student / User state
   const [studentMode, setStudentMode] = useState<StudentMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [verificationId, setVerificationId] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpVerified, setOtpVerified] = useState(false);
+  const [otpExpirySeconds, setOtpExpirySeconds] = useState(0);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
   const [eligibilityHint, setEligibilityHint] = useState('');
-  const [devPreviewOtp, setDevPreviewOtp] = useState('');
   const [studentBusy, setStudentBusy] = useState(false);
-  const [studentError, setStudentError] = useState('');
+  const [studentError, setStudentError] = useState(initialNotice);
   const [studentSuccess, setStudentSuccess] = useState('');
+  const studentSubmitLockRef = useRef(false);
 
   // Option B — MERIDIAN DEVELOPERS QR state
   const [qrPayload, setQrPayload] = useState(initialDevToken);
@@ -93,104 +148,197 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDevToken]);
 
+  useEffect(() => {
+    if (initialNotice) {
+      setStudentError(initialNotice);
+    }
+  }, [initialNotice]);
+
+  useEffect(() => {
+    if (otpExpirySeconds <= 0 && resendCooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpExpirySeconds((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendCooldownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpExpirySeconds > 0, resendCooldownSeconds > 0]);
+
+  useEffect(() => {
+    if (otpSent && !otpVerified && otpExpirySeconds === 0 && verificationId) {
+      setStudentSuccess('');
+      setStudentError('Your verification code has expired. Please request a new code.');
+    }
+  }, [otpSent, otpVerified, otpExpirySeconds, verificationId]);
+
   const resetStudentFlow = (nextMode: StudentMode) => {
     setStudentMode(nextMode);
     setPassword('');
     setConfirmPassword('');
+    setShowPassword(false);
     setOtpCode('');
     setVerificationId('');
     setOtpSent(false);
     setOtpVerified(false);
+    setOtpExpirySeconds(0);
+    setResendCooldownSeconds(0);
     setEligibilityHint('');
-    setDevPreviewOtp('');
     setStudentError('');
     setStudentSuccess('');
   };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (studentSubmitLockRef.current) return;
+    const emailErr = validateEmailClient(email, false);
+    if (emailErr) {
+      setStudentError(emailErr);
+      return;
+    }
+    if (!password) {
+      setStudentError('Please enter your password.');
+      return;
+    }
+
+    studentSubmitLockRef.current = true;
     setStudentError('');
     setStudentSuccess('');
     setStudentBusy(true);
     try {
-      const ctx = await meridianApi.login(email, password);
+      const ctx = await meridianApi.login(email.trim().toLowerCase(), password);
       onAuthenticated(ctx);
     } catch (err) {
-      setStudentError(err instanceof Error ? err.message : 'Unable to sign in.');
+      setStudentError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to connect to the authentication service. Please try again.'
+      );
     } finally {
+      studentSubmitLockRef.current = false;
       setStudentBusy(false);
     }
   };
 
   const handleRequestOtp = async () => {
+    if (studentSubmitLockRef.current || resendCooldownSeconds > 0) return;
+    const emailErr = validateEmailClient(email, true);
+    if (emailErr) {
+      setStudentError(emailErr);
+      return;
+    }
+
+    studentSubmitLockRef.current = true;
     setStudentError('');
     setStudentSuccess('');
-    setDevPreviewOtp('');
     setStudentBusy(true);
     try {
       const purpose = studentMode === 'forgot' ? 'reset_password' : 'register';
-      const res = await meridianApi.requestOtp(email, purpose);
+      const res = await meridianApi.requestOtp(email.trim().toLowerCase(), purpose);
       setVerificationId(res.verificationId);
+      setOtpCode('');
       setOtpSent(true);
+      setOtpVerified(false);
+      setOtpExpirySeconds(res.expiresInSeconds || 600);
+      setResendCooldownSeconds(res.resendCooldownSeconds || 60);
       setEligibilityHint(res.eligibilityLabel);
-      if (res.devPreviewOtp) {
-        setDevPreviewOtp(res.devPreviewOtp);
-      }
-      setStudentSuccess(`Verification code sent to ${res.email}.`);
+      setStudentSuccess(`Verification code sent to ${res.email}. Check your inbox.`);
     } catch (err) {
-      setStudentError(err instanceof Error ? err.message : 'Failed to send verification code.');
+      if (err instanceof ApiError && err.retryAfterSeconds) {
+        setResendCooldownSeconds(err.retryAfterSeconds);
+      }
+      setStudentError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to send the verification email. Please try again shortly.'
+      );
     } finally {
+      studentSubmitLockRef.current = false;
       setStudentBusy(false);
     }
   };
 
   const handleVerifyOtp = async () => {
+    if (studentSubmitLockRef.current) return;
+    if (otpExpirySeconds <= 0) {
+      setStudentError('Your verification code has expired. Please request a new code.');
+      return;
+    }
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setStudentError('Please enter the 6-digit verification code.');
+      return;
+    }
+
+    studentSubmitLockRef.current = true;
     setStudentError('');
+    setStudentSuccess('');
     setStudentBusy(true);
     try {
-      await meridianApi.verifyOtp(email, verificationId, otpCode);
+      const purpose = studentMode === 'forgot' ? 'reset_password' : 'register';
+      await meridianApi.verifyOtp(email.trim().toLowerCase(), verificationId, otpCode.trim(), purpose);
       setOtpVerified(true);
-      setStudentSuccess('Email verified. Now create your password.');
+      setStudentSuccess(
+        studentMode === 'forgot'
+          ? 'Email verified. Set your new password below.'
+          : 'Email verified. Create your password to complete registration.'
+      );
     } catch (err) {
       setStudentError(err instanceof Error ? err.message : 'OTP verification failed.');
     } finally {
+      studentSubmitLockRef.current = false;
       setStudentBusy(false);
     }
   };
 
   const handleCompleteRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStudentError('');
+    if (studentSubmitLockRef.current) return;
+    const pwErr = validatePasswordClient(password);
+    if (pwErr) {
+      setStudentError(pwErr);
+      return;
+    }
     if (password !== confirmPassword) {
       setStudentError('Passwords do not match.');
       return;
     }
+
+    studentSubmitLockRef.current = true;
+    setStudentError('');
     setStudentBusy(true);
     try {
-      const ctx = await meridianApi.register(email, password, verificationId);
+      const ctx = await meridianApi.register(email.trim().toLowerCase(), password, verificationId);
       onAuthenticated(ctx);
     } catch (err) {
       setStudentError(err instanceof Error ? err.message : 'Registration failed.');
     } finally {
+      studentSubmitLockRef.current = false;
       setStudentBusy(false);
     }
   };
 
   const handleCompleteReset = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStudentError('');
+    if (studentSubmitLockRef.current) return;
+    const pwErr = validatePasswordClient(password);
+    if (pwErr) {
+      setStudentError(pwErr);
+      return;
+    }
     if (password !== confirmPassword) {
       setStudentError('Passwords do not match.');
       return;
     }
+
+    studentSubmitLockRef.current = true;
+    setStudentError('');
     setStudentBusy(true);
     try {
-      await meridianApi.resetPassword(email, verificationId, password);
+      await meridianApi.resetPassword(email.trim().toLowerCase(), verificationId, password);
       resetStudentFlow('signin');
-      setStudentSuccess('Password updated securely. You may now sign in.');
+      setStudentSuccess('Password updated securely. You may now sign in with your new password.');
     } catch (err) {
       setStudentError(err instanceof Error ? err.message : 'Unable to reset password.');
     } finally {
+      studentSubmitLockRef.current = false;
       setStudentBusy(false);
     }
   };
@@ -324,9 +472,15 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col relative overflow-x-hidden">
+      <AmbientSpaceCanvas
+        mode="auth"
+        theme={preferences.theme}
+        reducedMotion={preferences.reducedMotionOverride}
+        className="fixed inset-0 z-0"
+      />
       {/* Top Gateway Header */}
-      <header className="h-16 px-5 sm:px-10 border-b border-[var(--border-subtle)] flex items-center justify-between">
+      <header className="relative z-10 h-16 px-5 sm:px-10 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md flex items-center justify-between">
         <MeridianLogo size="md" subtitle="TrackMeridian Gateway" />
 
         <div className="flex items-center gap-2">
@@ -378,7 +532,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
       </header>
 
       {/* Main Split Authentication Surface */}
-      <main className="flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[1220px] w-full mx-auto flex flex-col justify-center gap-8">
+      <main className="relative z-10 flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[1220px] w-full mx-auto flex flex-col justify-center gap-8">
         <div className="max-w-2xl space-y-2 animate-fade-up">
           <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-olive-strong)]">
             Authenticated Access Portal
@@ -446,24 +600,6 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                 />
               )}
 
-              {devPreviewOtp && (
-                <div className="p-3.5 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning)]/25 text-[12.5px] text-[var(--status-warning)] flex items-center justify-between gap-3">
-                  <div>
-                    <span className="font-semibold">Local Email Sandbox OTP:</span>{' '}
-                    <span className="font-mono-tech font-bold tracking-widest text-[14px]">
-                      {devPreviewOtp}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOtpCode(devPreviewOtp)}
-                    className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-[11.5px] font-medium cursor-pointer"
-                  >
-                    Fill Code
-                  </button>
-                </div>
-              )}
-
               {/* SIGN IN FORM */}
               {studentMode === 'signin' && (
                 <form onSubmit={handleSignIn} className="space-y-4">
@@ -480,11 +616,12 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                         id="student-email"
                         type="email"
                         required
+                        disabled={studentBusy}
                         autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="name@srmist.edu.in or name@gmail.com"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[var(--accent-olive)]"
                       />
                     </div>
                   </div>
@@ -499,8 +636,9 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                       </label>
                       <button
                         type="button"
+                        disabled={studentBusy}
                         onClick={() => resetStudentFlow('forgot')}
-                        className="text-[12px] font-medium text-[var(--accent-olive-strong)] hover:underline cursor-pointer"
+                        className="text-[12px] font-medium text-[var(--accent-olive-strong)] hover:underline disabled:opacity-50 cursor-pointer"
                       >
                         Forgot Password?
                       </button>
@@ -509,23 +647,33 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                       <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         id="student-password"
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         required
+                        disabled={studentBusy}
                         autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                        className="w-full pl-10 pr-10 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[var(--accent-olive)]"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
 
                   <button
                     type="submit"
                     disabled={studentBusy}
-                    className="w-full py-3 rounded-xl text-[14px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+                    className="w-full py-3 rounded-xl text-[14px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60 transition-opacity inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    {studentBusy ? 'Signing In...' : 'Sign In'}
+                    {studentBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{studentBusy ? 'Signing In...' : 'Sign In'}</span>
                   </button>
                 </form>
               )}
@@ -535,16 +683,20 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                 <div className="space-y-4">
                   {/* Step 1: Email + Send OTP */}
                   <div className="space-y-1.5">
-                    <label className="block text-[12.5px] font-medium text-[var(--text-secondary)]">
+                    <label
+                      htmlFor="student-otp-email"
+                      className="block text-[12.5px] font-medium text-[var(--text-secondary)]"
+                    >
                       Gmail / SRM Institutional Email
                     </label>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <div className="relative flex-1">
                         <Mail className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
+                          id="student-otp-email"
                           type="email"
                           required
-                          disabled={otpVerified}
+                          disabled={otpVerified || studentBusy}
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="student@srmist.edu.in or user@gmail.com"
@@ -554,11 +706,18 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                       {!otpVerified && (
                         <button
                           type="button"
-                          disabled={studentBusy || !email.trim()}
+                          disabled={studentBusy || !email.trim() || resendCooldownSeconds > 0}
                           onClick={handleRequestOtp}
-                          className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-primary)] disabled:opacity-50 cursor-pointer shrink-0"
+                          className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-primary)] disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
                         >
-                          {otpSent ? 'Resend OTP' : 'Send Verification OTP'}
+                          {studentBusy && !otpSent && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          <span>
+                            {resendCooldownSeconds > 0
+                              ? `Resend in ${resendCooldownSeconds}s`
+                              : otpSent
+                                ? 'Resend OTP'
+                                : 'Send Verification OTP'}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -573,26 +732,45 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                   {/* Step 2: Enter & Verify OTP */}
                   {otpSent && !otpVerified && (
                     <div className="space-y-1.5">
-                      <label className="block text-[12.5px] font-medium text-[var(--text-secondary)]">
-                        6-Digit Verification Code
-                      </label>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="student-otp-code"
+                          className="block text-[12.5px] font-medium text-[var(--text-secondary)]"
+                        >
+                          6-Digit Verification Code
+                        </label>
+                        <span
+                          className={`text-[11.5px] font-mono-tech ${
+                            otpExpirySeconds > 0
+                              ? 'text-[var(--text-muted)]'
+                              : 'text-[var(--status-error)] font-medium'
+                          }`}
+                        >
+                          {otpExpirySeconds > 0
+                            ? `Expires in ${formatCountdown(otpExpirySeconds)}`
+                            : 'Code expired'}
+                        </span>
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
                         <input
+                          id="student-otp-code"
                           type="text"
                           inputMode="numeric"
                           maxLength={6}
+                          disabled={studentBusy}
                           value={otpCode}
                           onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
                           placeholder="Enter 6-digit OTP"
-                          className="flex-1 px-4 py-2.5 rounded-xl text-[14px] font-mono-tech tracking-[0.2em] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                          className="flex-1 px-4 py-2.5 rounded-xl text-[14px] font-mono-tech tracking-[0.2em] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[var(--accent-olive)]"
                         />
                         <button
                           type="button"
-                          disabled={studentBusy || otpCode.length !== 6}
+                          disabled={studentBusy || otpCode.length !== 6 || otpExpirySeconds <= 0}
                           onClick={handleVerifyOtp}
-                          className="px-5 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--accent-olive)] text-[#FCFBF8] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                          className="px-5 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--accent-olive)] text-[#FCFBF8] hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
                         >
-                          Verify OTP
+                          {studentBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          <span>{studentBusy ? 'Verifying...' : 'Verify OTP'}</span>
                         </button>
                       </div>
                     </div>
@@ -609,43 +787,66 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                       className="space-y-4 pt-2 border-t border-[var(--border-subtle)]"
                     >
                       <div className="space-y-1.5">
-                        <label className="block text-[12.5px] font-medium text-[var(--text-secondary)]">
+                        <label
+                          htmlFor="student-new-password"
+                          className="block text-[12.5px] font-medium text-[var(--text-secondary)]"
+                        >
                           {studentMode === 'register' ? 'Create Password' : 'New Password'}
                         </label>
-                        <input
-                          type="password"
-                          required
-                          minLength={8}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="At least 8 characters with letters & numbers"
-                          className="w-full px-4 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
-                        />
+                        <div className="relative">
+                          <input
+                            id="student-new-password"
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={8}
+                            disabled={studentBusy}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="At least 8 characters with letters & numbers"
+                            className="w-full pl-4 pr-10 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[var(--accent-olive)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[12.5px] font-medium text-[var(--text-secondary)]">
+                        <label
+                          htmlFor="student-confirm-password"
+                          className="block text-[12.5px] font-medium text-[var(--text-secondary)]"
+                        >
                           Confirm Password
                         </label>
                         <input
-                          type="password"
+                          id="student-confirm-password"
+                          type={showPassword ? 'text' : 'password'}
                           required
                           minLength={8}
+                          disabled={studentBusy}
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           placeholder="Re-enter your password"
-                          className="w-full px-4 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                          className="w-full px-4 py-2.5 rounded-xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[var(--accent-olive)]"
                         />
                       </div>
                       <button
                         type="submit"
                         disabled={studentBusy}
-                        className="w-full py-3 rounded-xl text-[14px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                        className="w-full py-3 rounded-xl text-[14px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        {studentBusy
-                          ? 'Saving...'
-                          : studentMode === 'register'
-                            ? 'Create Account & Build Profile'
-                            : 'Save New Password'}
+                        {studentBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                        <span>
+                          {studentBusy
+                            ? 'Saving...'
+                            : studentMode === 'register'
+                              ? 'Create Account & Build Profile'
+                              : 'Save New Password'}
+                        </span>
                       </button>
                     </form>
                   )}
@@ -753,21 +954,23 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                     <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
                       Or Paste Opaque QR Invitation Token / URL
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
+                        disabled={devBusy}
                         value={qrPayload}
                         onChange={(e) => setQrPayload(e.target.value)}
                         placeholder="Paste QR URL or opaque token..."
-                        className="flex-1 px-3.5 py-2.5 rounded-xl text-[13px] font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                        className="flex-1 px-3.5 py-2.5 rounded-xl text-[13px] font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] disabled:opacity-70 focus:outline-none focus:border-[var(--accent-olive)]"
                       />
                       <button
                         type="button"
                         disabled={devBusy || !qrPayload.trim()}
                         onClick={() => void handleInspectQr()}
-                        className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                        className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
                       >
-                        {devBusy ? 'Checking...' : 'Validate QR'}
+                        {devBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        <span>{devBusy ? 'Checking...' : 'Validate QR'}</span>
                       </button>
                     </div>
                   </div>
@@ -828,9 +1031,10 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                     <button
                       type="submit"
                       disabled={devBusy || !devPasscode.trim()}
-                      className="flex-1 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      className="flex-1 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      {devBusy ? 'Authenticating...' : 'Authenticate Developer Session'}
+                      {devBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>{devBusy ? 'Authenticating...' : 'Authenticate Developer Session'}</span>
                     </button>
                   </div>
                 </form>

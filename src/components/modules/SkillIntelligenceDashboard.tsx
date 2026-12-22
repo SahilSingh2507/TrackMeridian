@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Plus, RefreshCw } from 'lucide-react';
 import { meridianApi } from '../../services/api';
 import { SkillMetric } from '../../types/meridian';
+import { FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 import {
   MetricTile,
   ModuleSkeleton,
@@ -95,26 +96,38 @@ export const SkillIntelligenceDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fade-up">
-      <div className="m-surface rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
-            Skill Intelligence Engine
+      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="space-y-2 max-w-2xl">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
+              Skill Intelligence Engine
+            </div>
+            <h2 className="font-display text-[24px] sm:text-[28px] font-semibold leading-tight">
+              Capability Telemetry &amp; Personal Skill Calibration
+            </h2>
+            <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
+              Track your real verified competencies across engineering domains, identify gaps against target proficiency, and update calibration as you complete milestones.
+            </p>
           </div>
-          <h2 className="font-display text-[24px] sm:text-[28px] font-semibold leading-tight">
-            Capability Telemetry &amp; Personal Skill Calibration
-          </h2>
-          <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
-            Track your real verified competencies across engineering domains, identify gaps against target proficiency, and update calibration as you complete milestones.
-          </p>
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('add')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Add Skill Benchmark
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveTab('add')}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Add Skill Benchmark
-        </button>
+        <FeatureVisualMotion
+          kind="skills"
+          variant="dashboard"
+          imageSrc="/images/skill-intelligence.jpg"
+          imageAlt="Animated MERIDIAN Skill Intelligence evaluation"
+          priority
+          className="lg:col-span-5 min-h-[200px] lg:min-h-[230px]"
+        />
       </div>
 
       {banner && (

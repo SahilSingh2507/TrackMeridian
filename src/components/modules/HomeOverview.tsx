@@ -3,6 +3,7 @@ import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { ModuleId, SessionContext, WorkspaceSummary } from '../../types/meridian';
 import { NAV_ITEMS } from '../layout/AppShell';
 import { meridianApi } from '../../services/api';
+import { FeatureVisualKind, FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 
 interface HomeOverviewProps {
   session: SessionContext;
@@ -10,15 +11,17 @@ interface HomeOverviewProps {
   onReplayLaunch: () => void;
 }
 
-const MODULE_IMAGES: Partial<Record<ModuleId, string>> = {
-  roadmap: '/images/career-journey.jpg',
-  learning: '/images/learning-library.jpg',
-  interview: '/images/interview-studio.jpg',
-  projects: '/images/project-lab.jpg',
-  placements: '/images/workplace-hub.jpg',
-  passport: '/images/passport-crest.jpg',
-  connect: '/images/connect-network.jpg',
-  developers: '/images/developer-workspace.jpg',
+const MODULE_VISUALS: Partial<Record<ModuleId, { src: string; kind: FeatureVisualKind }>> = {
+  roadmap: { src: '/images/career-journey.jpg', kind: 'roadmap' },
+  skills: { src: '/images/skill-intelligence.jpg', kind: 'skills' },
+  learning: { src: '/images/learning-library.jpg', kind: 'learning' },
+  practice: { src: '/images/practice-arena.jpg', kind: 'practice' },
+  interview: { src: '/images/interview-studio.jpg', kind: 'interview' },
+  projects: { src: '/images/project-lab.jpg', kind: 'projects' },
+  placements: { src: '/images/workplace-hub.jpg', kind: 'placements' },
+  passport: { src: '/images/passport-crest.jpg', kind: 'passport' },
+  connect: { src: '/images/connect-network.jpg', kind: 'connect' },
+  developers: { src: '/images/developer-workspace.jpg', kind: 'developers' },
 };
 
 export const HomeOverview: React.FC<HomeOverviewProps> = ({
@@ -27,6 +30,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
   onReplayLaunch,
 }) => {
   const [summary, setSummary] = useState<WorkspaceSummary | null>(null);
+  const [selectingId, setSelectingId] = useState<ModuleId | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -58,6 +62,21 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
     session.profile?.headline ||
     [session.academic?.degree, session.academic?.branch].filter(Boolean).join(' · ') ||
     'Set your career path in Career Roadmap to begin.';
+
+  const handleCardSelect = (id: ModuleId) => {
+    if (selectingId) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onSelectModule(id);
+      return;
+    }
+    setSelectingId(id);
+    window.setTimeout(() => {
+      onSelectModule(id);
+    }, 150);
+  };
 
   return (
     <div className="space-y-8 animate-fade-up">
@@ -116,18 +135,20 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
               {summary?.primaryRoadmapTitle || 'Choose a career path'}
             </div>
           </div>
-          <div className="col-span-2 rounded-2xl overflow-hidden border border-[var(--border-subtle)] relative h-32">
-            <img
-              src="/images/career-journey.jpg"
-              alt="Graduates walking in warm morning sunlight"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent flex items-end p-3.5">
-              <span className="text-[12px] font-medium text-[#F5F3EE] truncate">
+          <FeatureVisualMotion
+            kind="roadmap"
+            variant="dashboard"
+            imageSrc="/images/career-journey.jpg"
+            imageAlt="Career Roadmap cartoon journey preview"
+            priority
+            className="col-span-2 rounded-2xl border border-[var(--border-subtle)] h-36"
+          >
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[var(--bg-canvas)]/92 via-[var(--bg-canvas)]/45 to-transparent flex items-end justify-between px-3.5 py-2 gap-2">
+              <span className="text-[12px] font-medium text-[var(--text-primary)] truncate">
                 {headline}
               </span>
             </div>
-          </div>
+          </FeatureVisualMotion>
         </div>
       </section>
 
@@ -144,23 +165,25 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {workspaces.map((ws) => {
             const Icon = ws.icon;
-            const img = MODULE_IMAGES[ws.id];
+            const visual = MODULE_VISUALS[ws.id];
+            const isSelecting = selectingId === ws.id;
             return (
               <button
                 key={ws.id}
                 type="button"
-                onClick={() => onSelectModule(ws.id)}
-                className="m-surface m-surface-interactive rounded-2xl overflow-hidden text-left flex flex-col cursor-pointer group"
+                onClick={() => handleCardSelect(ws.id)}
+                className={`m-surface m-surface-interactive rounded-2xl overflow-hidden text-left flex flex-col cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-olive)] ${
+                  isSelecting ? 'm-card-selecting' : ''
+                }`}
               >
-                {img ? (
-                  <div className="h-32 w-full overflow-hidden bg-[var(--bg-surface-muted)] relative">
-                    <img
-                      src={img}
-                      alt={ws.label}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                      loading="lazy"
-                    />
-                  </div>
+                {visual ? (
+                  <FeatureVisualMotion
+                    kind={visual.kind}
+                    variant="card"
+                    imageSrc={visual.src}
+                    imageAlt={ws.label}
+                    className="h-40 w-full"
+                  />
                 ) : (
                   <div className="h-32 w-full bg-[var(--bg-surface-muted)] px-5 flex items-center justify-between border-b border-[var(--border-subtle)]">
                     <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">

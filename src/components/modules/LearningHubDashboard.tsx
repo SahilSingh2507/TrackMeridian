@@ -75,7 +75,8 @@ export const LearningHubDashboard: React.FC = () => {
     <div className="space-y-6 animate-fade-up">
       <EditorialBanner
         imageSrc="/images/learning-library.jpg"
-        imageAlt="Minimalist sunlit architectural study desk with linen books and notebook"
+        imageAlt="Sunlit architectural university library reading hall with engineering monographs"
+        visualKind="learning"
         eyebrow="Learning Resource Hub"
         badge="Verified Reference Library"
         title="Credible documentation, university lectures, and canonical engineering texts."

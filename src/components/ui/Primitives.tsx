@@ -6,6 +6,7 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
+import { FeatureVisualKind, FeatureVisualMotion } from './FeatureVisualMotion';
 
 export const SubNavTabs: React.FC<{
   tabs: { id: string; label: string; count?: number }[];
@@ -111,12 +112,22 @@ export const ProgressBar: React.FC<{
 export const EditorialBanner: React.FC<{
   imageSrc: string;
   imageAlt: string;
+  visualKind?: FeatureVisualKind;
   eyebrow: string;
   title: string;
   description: string;
   badge?: string;
   actions?: React.ReactNode;
-}> = ({ imageSrc, imageAlt, eyebrow, title, description, badge, actions }) => (
+}> = ({
+  imageSrc,
+  imageAlt,
+  visualKind = 'roadmap',
+  eyebrow,
+  title,
+  description,
+  badge,
+  actions,
+}) => (
   <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
     <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
       <div className="space-y-3">
@@ -139,18 +150,14 @@ export const EditorialBanner: React.FC<{
       </div>
       {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
     </div>
-    <div className="lg:col-span-5 relative min-h-[200px] lg:min-h-[240px] bg-[var(--bg-surface-muted)]">
-      <img
-        src={imageSrc}
-        alt={imageAlt}
-        className="w-full h-full object-cover object-center"
-        loading="lazy"
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent"
-        aria-hidden="true"
-      />
-    </div>
+    <FeatureVisualMotion
+      kind={visualKind}
+      variant="dashboard"
+      imageSrc={imageSrc}
+      imageAlt={imageAlt}
+      priority
+      className="lg:col-span-5 min-h-[210px] lg:min-h-[250px]"
+    />
   </div>
 );
 

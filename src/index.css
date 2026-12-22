@@ -88,13 +88,47 @@ body {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  transition: background-color 0.25s var(--ease-apple), border-color 0.25s var(--ease-apple), box-shadow 0.25s var(--ease-apple), transform 0.25s var(--ease-apple);
+  transition: background-color 0.28s var(--ease-apple), border-color 0.32s var(--ease-apple), box-shadow 0.36s var(--ease-apple), transform 0.36s var(--ease-apple);
+}
+
+.m-surface-interactive {
+  will-change: transform, box-shadow;
 }
 
 .m-surface-interactive:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-elevated);
-  transform: translateY(-1px);
+  border-color: var(--accent-olive);
+  box-shadow: 0 10px 26px rgba(32, 36, 33, 0.08), 0 24px 56px rgba(94, 104, 83, 0.12);
+  transform: translateY(-5px) scale(1.008);
+}
+
+[data-theme='dark'] .m-surface-interactive:hover {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 28px 60px rgba(143, 156, 128, 0.14);
+}
+
+.m-surface-interactive:active {
+  transform: translateY(-2px) scale(0.988);
+  transition-duration: 0.12s;
+}
+
+.m-card-selecting {
+  border-color: var(--accent-olive-strong) !important;
+  box-shadow: 0 0 0 2px var(--accent-olive-soft), 0 18px 46px rgba(94, 104, 83, 0.2) !important;
+  transform: translateY(-6px) scale(1.015) !important;
+}
+
+@keyframes meridianModuleEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.m-module-enter {
+  animation: meridianModuleEnter 0.38s var(--ease-apple) both;
 }
 
 .m-surface-muted {
@@ -184,6 +218,23 @@ body {
 
 .animate-pulse-ring {
   animation: meridianPulseRing 3.4s ease-in-out infinite;
+}
+
+@keyframes meridianKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.05) translate3d(-1%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.motion-ken-burns {
+  animation: meridianKenBurns 22s ease-in-out infinite;
+  will-change: transform;
 }
 
 /* Skeleton shimmer */

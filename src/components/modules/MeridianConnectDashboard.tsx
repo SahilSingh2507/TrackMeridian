@@ -76,7 +76,8 @@ export const MeridianConnectDashboard: React.FC = () => {
     <div className="space-y-6 animate-fade-up">
       <EditorialBanner
         imageSrc="/images/connect-network.jpg"
-        imageAlt="Two professionals having a thoughtful conversation at an oak table"
+        imageAlt="Two engineers conversing over architectural sketches in a sunlit courtyard"
+        visualKind="connect"
         eyebrow="MERIDIAN CONNECT"
         badge="Intentional Outreach"
         title="Organize your real alumni, mentor, and engineering outreach."

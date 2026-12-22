@@ -70,20 +70,23 @@ export const App: React.FC = () => {
 
   const [editingProfile, setEditingProfile] = useState<boolean>(false);
   const [activeModule, setActiveModule] = useState<ModuleId>('home');
-  const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
   const [initialDevToken] = useState<string>(getInitialDevToken);
+  const [authNotice, setAuthNotice] = useState<string>('');
 
   // Background preload session & career taxonomy during launch animation
   useEffect(() => {
     let mounted = true;
     Promise.all([
-      meridianApi.getSession().catch(() => ({ authenticated: false } as SessionContext)),
+      meridianApi.getSession().catch(() => ({ authenticated: false } as SessionContext & { sessionExpired?: boolean })),
       meridianApi
         .getCareerTaxonomy('')
         .catch(() => ({ categories: [], specializations: [], matches: [] })),
     ]).then(([sess, tax]) => {
       if (!mounted) return;
       setSession(sess);
+      if (!sess.authenticated && sess.sessionExpired) {
+        setAuthNotice('Your session has expired. Please sign in again.');
+      }
       if (sess.authenticated && sess.preferences) {
         setPreferences(sess.preferences);
       }
@@ -99,6 +102,18 @@ export const App: React.FC = () => {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const onSessionExpired = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setSession({ authenticated: false });
+      setEditingProfile(false);
+      setActiveModule('home');
+      setAuthNotice(detail?.message || 'Your session has expired. Please sign in again.');
+    };
+    window.addEventListener('meridian:session-expired', onSessionExpired);
+    return () => window.removeEventListener('meridian:session-expired', onSessionExpired);
   }, []);
 
   useEffect(() => {
@@ -124,6 +139,7 @@ export const App: React.FC = () => {
   );
 
   const handleAuthenticated = useCallback((ctx: SessionContext) => {
+    setAuthNotice('');
     setSession(ctx);
     if (ctx.preferences) {
       setPreferences(ctx.preferences);
@@ -158,16 +174,12 @@ export const App: React.FC = () => {
         return;
       }
       if (nextModule === activeModule) return;
-      if (preferences.reducedMotionOverride) {
-        setActiveModule(nextModule);
-        return;
-      }
-      setIsTransitioning(true);
       setActiveModule(nextModule);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      window.setTimeout(() => {
-        setIsTransitioning(false);
-      }, 150);
+      if (!preferences.reducedMotionOverride) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: 0 });
+      }
     },
     [activeModule, preferences.reducedMotionOverride, session.user?.role]
   );
@@ -178,8 +190,6 @@ export const App: React.FC = () => {
   }, []);
 
   const renderActiveModule = () => {
-    if (isTransitioning) return <ModuleSkeleton />;
-
     switch (activeModule) {
       case 'home':
         return (
@@ -262,6 +272,7 @@ export const App: React.FC = () => {
           onReplayLaunch={handleReplayLaunch}
           onAuthenticated={handleAuthenticated}
           initialDevToken={initialDevToken}
+          initialNotice={authNotice}
         />
       )}
 
@@ -296,7 +307,9 @@ export const App: React.FC = () => {
             onEditProfile={() => setEditingProfile(true)}
             onLogout={() => void handleLogout()}
           >
-            {renderActiveModule()}
+            <div key={activeModule} className={preferences.reducedMotionOverride ? '' : 'm-module-enter'}>
+              {renderActiveModule()}
+            </div>
           </AppShell>
         )}
     </>

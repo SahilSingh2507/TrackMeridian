@@ -25,7 +25,23 @@ import {
 } from 'lucide-react';
 import { ModuleId, MeridianPreferences, SessionContext } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
+import { AmbientSpaceCanvas, SpaceAmbienceMode } from '../ui/AmbientSpaceCanvas';
 import { meridianAudio, WELCOME_PHRASE } from '../../audio/meridianAudio';
+
+function getSpaceModeForModule(moduleId: ModuleId): SpaceAmbienceMode {
+  switch (moduleId) {
+    case 'roadmap':
+      return 'roadmap';
+    case 'skills':
+      return 'skills';
+    case 'practice':
+      return 'practice';
+    case 'developers':
+      return 'developer';
+    default:
+      return 'dashboard';
+  }
+}
 
 export interface NavItem {
   id: ModuleId;
@@ -191,6 +207,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     meridianAudio.playSignatureAndVoice(true);
   };
 
+  const voiceStatus = meridianAudio.getVoiceStatus();
+
   const SidebarContent = (
     <div className="flex flex-col h-full">
       <div className="px-5 pt-6 pb-5 flex items-center justify-between border-b border-[var(--border-subtle)]">
@@ -327,7 +345,13 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col relative">
+        <AmbientSpaceCanvas
+          mode={getSpaceModeForModule(activeModule)}
+          theme={preferences.theme}
+          reducedMotion={preferences.reducedMotionOverride}
+          className="fixed inset-0 z-0"
+        />
         <header className="sticky top-0 z-30 h-16 px-4 sm:px-8 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-md flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -452,6 +476,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                     <Volume2 className="w-3.5 h-3.5 text-[var(--accent-olive-strong)]" />
                     Preview Welcome Voice
                   </button>
+
+                  {!voiceStatus.studioRecordingReady && !voiceStatus.indianFemaleDeviceVoice && (
+                    <p className="text-[11px] leading-snug text-[var(--status-warning)]">
+                      Indian female studio recording not yet placed at{' '}
+                      <span className="font-mono-tech">{voiceStatus.missingAssetPath}</span>.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-3 pt-1 border-t border-[var(--border-subtle)]">
@@ -489,14 +520,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className="w-full py-2 rounded-xl text-[12.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Play className="w-3.5 h-3.5" />
-                  Replay 3D Graduation Launch
+                  Replay Cinematic Launch
                 </button>
               </div>
             )}
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-8 py-6 sm:py-8 max-w-[1380px] w-full mx-auto">
+        <main className="relative z-10 flex-1 px-4 sm:px-8 py-6 sm:py-8 max-w-[1380px] w-full mx-auto">
           {children}
         </main>
       </div>

@@ -75,7 +75,8 @@ export const ProjectIntelligenceDashboard: React.FC = () => {
     <div className="space-y-6 animate-fade-up">
       <EditorialBanner
         imageSrc="/images/project-lab.jpg"
-        imageAlt="Minimalist industrial design and engineering workbench"
+        imageAlt="Hardware and software prototyping workbench with precision oscilloscope"
+        visualKind="projects"
         eyebrow="Project Intelligence Lab"
         badge="Portfolio Telemetry"
         title="Manage your engineering builds, architecture notes, and Career Passport features."
