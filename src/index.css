@@ -57,7 +57,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--bg-canvas);
+  background-color: #040B1A;
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -83,12 +83,19 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision Hairline Surfaces */
+/* Precision Hairline Frosted Surfaces over Cosmic Sky */
 .m-surface {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  background-color: rgba(252, 251, 248, 0.87);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border: 1px solid rgba(226, 224, 217, 0.85);
   box-shadow: var(--shadow-card);
   transition: background-color 0.28s var(--ease-apple), border-color 0.32s var(--ease-apple), box-shadow 0.36s var(--ease-apple), transform 0.36s var(--ease-apple);
+}
+
+[data-theme='dark'] .m-surface {
+  background-color: rgba(18, 27, 46, 0.78);
+  border-color: rgba(145, 178, 235, 0.2);
 }
 
 .m-surface-interactive {

@@ -148,10 +148,10 @@ export const AptitudeArenaView: React.FC<AptitudeArenaViewProps> = ({ onSessionS
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-[19px] font-semibold">
+            <h3 className="font-display text-[19px] font-semibold text-[#F4F7FF] drop-shadow-sm">
               Placement Simulation Environment
             </h3>
-            <p className="text-[13px] text-[var(--text-muted)]">
+            <p className="text-[13px] text-[#B8CBE8]">
               MERIDIAN-authored simulations are clearly distinguished from configurable campus screening pattern references.
             </p>
           </div>

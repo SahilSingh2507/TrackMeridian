@@ -154,10 +154,10 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
 
       <section className="space-y-4">
         <div className="flex items-baseline justify-between gap-4">
-          <h3 className="font-display text-[18px] font-semibold text-[var(--text-primary)]">
+          <h3 className="font-display text-[18px] font-semibold text-[#F4F7FF] drop-shadow-sm">
             Dedicated Feature Dashboards
           </h3>
-          <span className="text-[12.5px] text-[var(--text-muted)]">
+          <span className="text-[12.5px] text-[#B8CBE8]">
             Select a module to open its tailored workspace
           </span>
         </div>

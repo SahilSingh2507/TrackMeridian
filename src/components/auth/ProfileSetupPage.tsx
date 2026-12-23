@@ -342,8 +342,8 @@ export const ProfileSetupPage: React.FC<ProfileSetupPageProps> = ({
   const previewSrc = pendingImageDataUrl || avatarUrl;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <header className="h-16 px-5 sm:px-10 border-b border-[var(--border-subtle)] flex items-center justify-between">
+    <div className="min-h-screen bg-transparent text-[var(--text-primary)]">
+      <header className="h-16 px-5 sm:px-10 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/82 backdrop-blur-md flex items-center justify-between">
         <MeridianLogo size="md" />
         <div className="flex items-center gap-3">
           {isEditingExisting && onCancelEdit && (
@@ -368,14 +368,14 @@ export const ProfileSetupPage: React.FC<ProfileSetupPageProps> = ({
 
       <main className="max-w-[980px] mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8 animate-fade-up">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)] text-[11px] font-semibold uppercase tracking-[0.14em]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#132242]/80 border border-[#7FA8E8]/35 text-[#DCE9FF] text-[11px] font-semibold uppercase tracking-[0.14em] backdrop-blur-sm">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{isEditingExisting ? 'Account Profile Settings' : 'First-Time Onboarding'}</span>
           </div>
-          <h1 className="font-display text-[30px] sm:text-[36px] font-semibold">
+          <h1 className="font-display text-[30px] sm:text-[36px] font-semibold text-[#F4F7FF] drop-shadow-sm">
             Let&apos;s Build Your Profile
           </h1>
-          <p className="text-[15px] text-[var(--text-secondary)]">
+          <p className="text-[15px] text-[#C3D3EE]">
             Tell us a little about yourself so we can personalize your MERIDIAN experience.
           </p>
         </div>

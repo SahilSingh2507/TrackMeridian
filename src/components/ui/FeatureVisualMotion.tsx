@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MEDIA_ASSET_MANIFEST, MediaAssetId } from '../../assets/mediaManifest';
-import { CartoonFeatureStage } from '../cartoon/CartoonFeatureStage';
+import { Anime3DFeatureStage } from '../anime3d/Anime3DFeatureStage';
 
 export type FeatureVisualKind = Exclude<MediaAssetId, 'launch'>;
 
@@ -16,7 +16,7 @@ interface FeatureVisualMotionProps {
 
 export const FeatureVisualMotion: React.FC<FeatureVisualMotionProps> = ({
   kind,
-  variant = 'card',
+  variant: _variant = 'card',
   imageSrc,
   imageAlt,
   className = '',
@@ -115,11 +115,10 @@ export const FeatureVisualMotion: React.FC<FeatureVisualMotionProps> = ({
         </video>
       )}
 
-      {/* Live 60fps Original MERIDIAN Cartoon Storyboard Animation */}
+      {/* Live 60fps Original MERIDIAN Anime 3D Animated Universe */}
       {!canAttemptVideo && (
-        <CartoonFeatureStage
+        <Anime3DFeatureStage
           kind={kind}
-          variant={variant}
           active={inView}
           className="absolute inset-0 w-full h-full transition-transform duration-700 ease-out group-hover:scale-[1.025]"
         />

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MERIDIAN Phase 1A — Aarav 3D Studio Viewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #14171c;
+      color: #f4f3ee;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+    aside {
+      padding: 20px;
+      border-right: 1px solid rgba(255,255,255,0.1);
+      background: #1b1f26;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 16px; margin: 0; }
+    .sub { font-size: 12px; color: #9ea5b3; margin-top: 4px; }
+    .group { display: flex; flex-direction: column; gap: 6px; }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #8c96a8; }
+    button {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: #232830;
+      color: #f4f3ee;
+      text-align: left;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button.active { background: #5e6853; border-color: #8fa17e; }
+    #canvas-wrap { position: relative; width: 100%; height: 100%; }
+    #status {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(20, 23, 28, 0.8);
+      font-size: 12px;
+      color: #c8d0de;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../../node_modules/three/build/three.module.js",
+        "three/addons/": "../../../node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>Aarav — Phase 1A Master</h1>
+      <div class="sub">Blender 5.3.1 -> Three.js GLB Validator</div>
+    </div>
+    <div class="group">
+      <div class="label">Camera Angles</div>
+      <button onclick="setCam(0, 1.05, 3.1, 0, 0.96, 0)">Front</button>
+      <button onclick="setCam(3.1, 1.05, 0, 0, 0.96, 0)">Side</button>
+      <button onclick="setCam(0, 1.05, -3.1, 0, 0.96, 0)">Back</button>
+      <button onclick="setCam(2.1, 1.15, 2.3, 0, 0.96, 0)">Three-Quarter</button>
+      <button onclick="setCam(0.22, 1.63, 0.78, 0, 1.61, 0)">Face Close-Up</button>
+    </div>
+    <div class="group" id="clips-list">
+      <div class="label">Animation Clips</div>
+    </div>
+    <div class="group" id="stats-box">
+      <div class="label">Telemetry</div>
+      <div id="telemetry" class="sub">Loading ../aarav_master.glb ...</div>
+    </div>
+  </aside>
+  <div id="canvas-wrap">
+    <div id="status">Loading aarav_master.glb ...</div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const wrap = document.getElementById('canvas-wrap');
+    const status = document.getElementById('status');
+    const clipsList = document.getElementById('clips-list');
+    const telemetry = document.getElementById('telemetry');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#1a1d24');
+
+    const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / wrap.clientHeight, 0.05, 50);
+    camera.position.set(1.9, 1.2, 2.5);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.96, 0);
+    controls.update();
+
+    window.setCam = (px, py, pz, tx, ty, tz) => {
+      camera.position.set(px, py, pz);
+      controls.target.set(tx, ty, tz);
+      controls.update();
+    };
+
+    scene.add(new THREE.HemisphereLight('#fff5e6', '#2e3440', 0.9));
+    const key = new THREE.DirectionalLight('#fff2df', 2.0);
+    key.position.set(2.4, 3.2, 2.8);
+    key.castShadow = true;
+    scene.add(key);
+    const rim = new THREE.DirectionalLight('#c4d8ff', 1.1);
+    rim.position.set(-2.2, 2.4, -2.5);
+    scene.add(rim);
+
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(3, 48),
+      new THREE.MeshStandardMaterial({ color: '#262a33', roughness: 0.85 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    let mixer = null;
+    let activeAction = null;
+
+    new GLTFLoader().load('../aarav_master.glb', (gltf) => {
+      gltf.scene.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      scene.add(gltf.scene);
+      mixer = new THREE.AnimationMixer(gltf.scene);
+
+      let meshCount = 0;
+      let boneCount = 0;
+      gltf.scene.traverse((o) => {
+        if (o.isMesh) meshCount++;
+        if (o.isBone) boneCount++;
+      });
+
+      telemetry.textContent = `Meshes: ${meshCount} | Bones: ${boneCount} | Clips: ${gltf.animations.length}`;
+      status.textContent = `Loaded aarav_master.glb (${gltf.animations.length} animation clips)`;
+
+      gltf.animations.forEach((clip, idx) => {
+        const btn = document.createElement('button');
+        btn.textContent = `${clip.name} (${clip.duration.toFixed(1)}s)`;
+        btn.onclick = () => {
+          document.querySelectorAll('#clips-list button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (activeAction) activeAction.stop();
+          activeAction = mixer.clipAction(clip);
+          activeAction.reset().play();
+        };
+        clipsList.appendChild(btn);
+        if (idx === 0) btn.click();
+      });
+    }, undefined, (err) => {
+      status.textContent = 'Load failed: ' + err.message;
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      if (mixer) mixer.update(clock.getDelta());
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+  </script>
+</body>
+</html>

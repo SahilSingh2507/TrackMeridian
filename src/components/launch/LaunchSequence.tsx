@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { MeridianLogo } from '../ui/MeridianLogo';
-import { AmbientSpaceCanvas } from '../ui/AmbientSpaceCanvas';
+import { StarryNightCanvas } from '../ui/StarryNightCanvas';
+import { AnimeCharacterId } from '../anime3d/animeCast';
 import {
-  CharacterId,
-  drawGraduationCap,
-  drawMeridianCharacter,
-} from '../cartoon/meridianCharacters';
+  AnimeCharacterRig,
+  buildAnimeCharacterRig,
+  createStandAloneMortarboard,
+  poseAnimeCharacter,
+} from '../anime3d/animeCharacterRig';
 import { meridianAudio } from '../../audio/meridianAudio';
 
 interface LaunchSequenceProps {
@@ -19,140 +22,114 @@ interface LaunchSequenceProps {
 type LaunchPhase = 'arrival' | 'celebration' | 'reveal' | 'exit';
 
 const GRADUATE_LINEUP: {
-  id: CharacterId;
-  xOffset: number;
-  depthOffset: number;
+  id: AnimeCharacterId;
+  xPos: number;
+  zStart: number;
+  zEnd: number;
   phaseShift: number;
   capSpreadX: number;
-  capSpin: number;
+  capSpreadZ: number;
+  capSpin: [number, number, number];
 }[] = [
-  { id: 'meera', xOffset: -0.34, depthOffset: 0.02, phaseShift: 0.0, capSpreadX: -0.05, capSpin: -2.3 },
-  { id: 'aarav', xOffset: -0.2, depthOffset: 0.0, phaseShift: 0.7, capSpreadX: -0.03, capSpin: 2.1 },
-  { id: 'diya', xOffset: -0.07, depthOffset: 0.03, phaseShift: 1.4, capSpreadX: -0.01, capSpin: -1.9 },
-  { id: 'kabir', xOffset: 0.07, depthOffset: 0.01, phaseShift: 0.4, capSpreadX: 0.015, capSpin: 2.4 },
-  { id: 'ananya', xOffset: 0.2, depthOffset: 0.025, phaseShift: 1.1, capSpreadX: 0.035, capSpin: -2.2 },
-  { id: 'rohan', xOffset: 0.34, depthOffset: 0.005, phaseShift: 1.8, capSpreadX: 0.055, capSpin: 1.9 },
+  { id: 'meera', xPos: -1.65, zStart: -2.2, zEnd: 0.45, phaseShift: 0.0, capSpreadX: -0.55, capSpreadZ: 0.25, capSpin: [2.4, 1.8, -1.5] },
+  { id: 'aarav', xPos: -0.98, zStart: -2.4, zEnd: 0.22, phaseShift: 0.7, capSpreadX: -0.32, capSpreadZ: 0.15, capSpin: [-2.1, 2.3, 1.2] },
+  { id: 'diya', xPos: -0.32, zStart: -2.05, zEnd: 0.62, phaseShift: 1.4, capSpreadX: -0.1, capSpreadZ: 0.35, capSpin: [2.8, -1.9, 1.6] },
+  { id: 'kabir', xPos: 0.34, zStart: -2.15, zEnd: 0.52, phaseShift: 0.4, capSpreadX: 0.14, capSpreadZ: 0.3, capSpin: [-2.6, 2.1, -1.4] },
+  { id: 'ananya', xPos: 1.0, zStart: -2.35, zEnd: 0.28, phaseShift: 1.1, capSpreadX: 0.36, capSpreadZ: 0.18, capSpin: [2.2, -2.5, 1.3] },
+  { id: 'rohan', xPos: 1.68, zStart: -2.25, zEnd: 0.42, phaseShift: 1.8, capSpreadX: 0.58, capSpreadZ: 0.26, capSpin: [-2.4, -1.7, 1.8] },
 ];
 
-function drawCampusCourtyard(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  tSec: number,
-  cameraPanY: number
-) {
-  // Golden-hour cartoon sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, h * 0.78);
-  sky.addColorStop(0, '#9EC4DB');
-  sky.addColorStop(0.5, '#E8DFC8');
-  sky.addColorStop(1, '#F7E7C4');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
+function buildCampusCourtyardScene(scene: THREE.Scene) {
+  scene.background = new THREE.Color('#D8CFB8');
+  scene.fog = new THREE.Fog('#E6DCC5', 11, 34);
 
-  // Soft sunlit glow orb
-  const sunX = w * 0.78;
-  const sunY = h * 0.22 + cameraPanY * 0.35;
-  const sunGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, Math.max(w, h) * 0.38);
-  sunGrad.addColorStop(0, 'rgba(255, 248, 222, 0.95)');
-  sunGrad.addColorStop(0.3, 'rgba(255, 232, 179, 0.45)');
-  sunGrad.addColorStop(1, 'rgba(255, 232, 179, 0)');
-  ctx.fillStyle = sunGrad;
-  ctx.fillRect(0, 0, w, h);
+  // Warm golden-hour sunlight + cool azure bounce light + rim sun
+  const hemi = new THREE.HemisphereLight('#C9DFF4', '#8A836E', 0.92);
+  scene.add(hemi);
 
-  // Soft drifting clouds
-  const drawCloud = (cx: number, cy: number, cw: number) => {
-    ctx.fillStyle = 'rgba(255, 252, 244, 0.78)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, cw * 0.45, cw * 0.16, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx - cw * 0.2, cy + 4, cw * 0.28, cw * 0.13, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + cw * 0.22, cy + 5, cw * 0.26, cw * 0.12, 0, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  drawCloud(((w * 0.22 + tSec * 12) % (w + 220)) - 110, h * 0.16 + cameraPanY * 0.4, 150);
-  drawCloud(((w * 0.64 + tSec * 9) % (w + 240)) - 120, h * 0.11 + cameraPanY * 0.3, 180);
+  const sunKey = new THREE.DirectionalLight('#FFE4B8', 2.25);
+  sunKey.position.set(6, 9, 7);
+  sunKey.castShadow = true;
+  sunKey.shadow.mapSize.set(1536, 1536);
+  sunKey.shadow.camera.near = 1;
+  sunKey.shadow.camera.far = 28;
+  sunKey.shadow.camera.left = -6;
+  sunKey.shadow.camera.right = 6;
+  sunKey.shadow.camera.top = 6;
+  sunKey.shadow.camera.bottom = -4;
+  sunKey.shadow.bias = -0.0007;
+  scene.add(sunKey);
 
-  ctx.save();
-  ctx.translate(0, cameraPanY);
+  const goldenRim = new THREE.DirectionalLight('#FFD28A', 1.15);
+  goldenRim.position.set(-4, 5, -6);
+  scene.add(goldenRim);
 
-  // Distant university clock tower & warm limestone facade
-  const horizonY = h * 0.63;
-  ctx.fillStyle = '#DDD4C2';
-  ctx.fillRect(w * 0.08, horizonY - h * 0.26, w * 0.84, h * 0.26);
+  // Courtyard lawn & warm sandstone walkway promenade
+  const lawn = new THREE.Mesh(
+    new THREE.PlaneGeometry(36, 36),
+    new THREE.MeshStandardMaterial({ color: '#7D8E6B', roughness: 0.92 })
+  );
+  lawn.rotation.x = -Math.PI / 2;
+  lawn.receiveShadow = true;
+  scene.add(lawn);
 
-  // Roofline & central spire
-  ctx.fillStyle = '#6A755E';
-  ctx.beginPath();
-  ctx.moveTo(w * 0.43, horizonY - h * 0.26);
-  ctx.lineTo(w * 0.5, horizonY - h * 0.42);
-  ctx.lineTo(w * 0.57, horizonY - h * 0.26);
-  ctx.closePath();
-  ctx.fill();
+  const walkway = new THREE.Mesh(
+    new THREE.BoxGeometry(5.6, 0.03, 18),
+    new THREE.MeshStandardMaterial({ color: '#E9E1CF', roughness: 0.78 })
+  );
+  walkway.position.set(0, 0.015, 1.5);
+  walkway.receiveShadow = true;
+  scene.add(walkway);
 
-  ctx.fillStyle = '#EAE2D2';
-  ctx.fillRect(w * 0.455, horizonY - h * 0.26, w * 0.09, h * 0.12);
-  ctx.fillStyle = '#5E6853';
-  ctx.beginPath();
-  ctx.arc(w * 0.5, horizonY - h * 0.21, Math.min(w, h) * 0.022, 0, Math.PI * 2);
-  ctx.fill();
+  // Architectural sandstone campus colonnade & central clock tower
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#D7CEB9', roughness: 0.85 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#5E6853', roughness: 0.72 });
+  const archBackdrop = new THREE.Mesh(new THREE.BoxGeometry(14.5, 4.2, 0.9), stoneMat);
+  archBackdrop.position.set(0, 2.1, -6.4);
+  archBackdrop.castShadow = true;
+  archBackdrop.receiveShadow = true;
+  scene.add(archBackdrop);
 
-  // Arched limestone colonnade
-  const archCount = 7;
-  const startX = w * 0.11;
-  const spanW = w * 0.78;
-  const archW = spanW / archCount;
-  for (let i = 0; i < archCount; i++) {
-    const ax = startX + i * archW + archW * 0.5;
-    ctx.fillStyle = '#B8AF9C';
-    ctx.beginPath();
-    ctx.roundRect(ax - archW * 0.3, horizonY - h * 0.17, archW * 0.6, h * 0.17, [24, 24, 0, 0]);
-    ctx.fill();
+  for (let i = -3; i <= 3; i++) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 3.8, 16), stoneMat);
+    col.position.set(i * 2.0, 1.9, -5.65);
+    col.castShadow = true;
+    scene.add(col);
   }
 
-  // Lush cartoon campus trees framing courtyard
-  const drawTree = (tx: number, ty: number, r: number) => {
-    ctx.fillStyle = '#6E5A49';
-    ctx.fillRect(tx - r * 0.14, ty - r * 0.4, r * 0.28, r * 0.85);
-    ctx.fillStyle = '#6D7F5C';
-    ctx.beginPath();
-    ctx.arc(tx, ty - r * 0.55, r * 0.75, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#82956F';
-    ctx.beginPath();
-    ctx.arc(tx - r * 0.35, ty - r * 0.45, r * 0.55, 0, Math.PI * 2);
-    ctx.arc(tx + r * 0.38, ty - r * 0.42, r * 0.52, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  drawTree(w * 0.08, horizonY + 12, Math.min(w, h) * 0.11);
-  drawTree(w * 0.92, horizonY + 10, Math.min(w, h) * 0.12);
+  // Central spire tower rising cleanly in golden background
+  const towerBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 6.2, 1.4), stoneMat);
+  towerBody.position.set(0, 3.1, -6.6);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(1.45, 2.4, 4), trimMat);
+  spire.position.set(0, 7.35, -6.6);
+  spire.rotation.y = Math.PI / 4;
+  const clockFace = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24),
+    new THREE.MeshStandardMaterial({ color: '#F9F4E8', emissive: '#FFE8B8', emissiveIntensity: 0.2 })
+  );
+  clockFace.rotation.x = Math.PI / 2;
+  clockFace.position.set(0, 5.2, -5.88);
+  scene.add(towerBody, spire, clockFace);
 
-  // Courtyard lawn & warm limestone walkway
-  ctx.fillStyle = '#9AA886';
-  ctx.fillRect(0, horizonY, w, h * 0.45);
-
-  const walkGrad = ctx.createLinearGradient(0, horizonY, 0, h * 1.1);
-  walkGrad.addColorStop(0, '#EFE9DC');
-  walkGrad.addColorStop(1, '#DDD6C5');
-  ctx.fillStyle = walkGrad;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.24, horizonY);
-  ctx.lineTo(w * 0.76, horizonY);
-  ctx.lineTo(w * 1.06, h * 1.12);
-  ctx.lineTo(-w * 0.06, h * 1.12);
-  ctx.closePath();
-  ctx.fill();
-
-  // Paver lines
-  ctx.strokeStyle = 'rgba(130, 122, 106, 0.24)';
-  ctx.lineWidth = 1.2;
-  for (let row = 1; row <= 5; row++) {
-    const py = horizonY + row * (h * 0.08);
-    ctx.beginPath();
-    ctx.moveTo(w * 0.05, py);
-    ctx.lineTo(w * 0.95, py);
-    ctx.stroke();
+  // Soft sunlit botanical trees framing the courtyard
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#644F3E', roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#5E724F', roughness: 0.78 });
+  const treeCoords: [number, number, number][] = [
+    [-4.3, -4.4, 1.15],
+    [4.3, -4.4, 1.2],
+    [-3.7, -0.8, 0.92],
+    [3.8, -0.9, 0.95],
+  ];
+  for (const [tx, tz, sc] of treeCoords) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * sc, 0.18 * sc, 1.9 * sc, 12), trunkMat);
+    trunk.position.set(tx, 0.95 * sc, tz);
+    trunk.castShadow = true;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.95 * sc, 16, 14), leafMat);
+    crown.position.set(tx, 2.25 * sc, tz);
+    crown.scale.set(1.1, 0.95, 1.0);
+    crown.castShadow = true;
+    scene.add(trunk, crown);
   }
-
-  ctx.restore();
 }
 
 export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
@@ -164,7 +141,7 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
   const audioEnabledRef = useRef(audioEnabled);
   audioEnabledRef.current = audioEnabled;
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<LaunchPhase>('arrival');
 
@@ -185,7 +162,7 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onComplete]);
 
-  // Reduced-motion 2.2s accessible sequence
+  // Accessible 2.2s reduced-motion sequence
   useEffect(() => {
     if (!prefersReducedMotion) return;
     const start = performance.now();
@@ -196,7 +173,7 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
       const elapsed = performance.now() - start;
       const pct = Math.min(1, elapsed / total);
       setProgress(pct);
-      if (pct >= 0.2 && !voicePlayed) {
+      if (pct >= 0.22 && !voicePlayed) {
         voicePlayed = true;
         setPhase('reveal');
         if (audioEnabledRef.current) meridianAudio.playSignatureAndVoice(true);
@@ -210,133 +187,191 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
     return () => window.clearInterval(timer);
   }, [prefersReducedMotion, onComplete]);
 
-  // Main 5.6s Cartoon Graduation Animation Loop
+  // Full-screen 6.0s 3D Anime-Inspired Cinematic Graduation Film Opening
   useEffect(() => {
     if (prefersReducedMotion) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const host = containerRef.current;
+    if (!host) return;
 
-    const TOTAL_MS = 5600;
+    let renderer: THREE.WebGLRenderer | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      // Fallback straight to logo reveal timing if WebGL unavailable
+      const t = window.setTimeout(() => onComplete(), 2000);
+      return () => window.clearTimeout(t);
+    }
+
+    const r = renderer;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.05;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.domElement.className = 'w-full h-full block';
+    host.innerHTML = '';
+    host.appendChild(r.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 60);
+    buildCampusCourtyardScene(scene);
+
+    // Build all 6 original Indian graduates in academic gowns & mortarboards
+    const graduates: {
+      rig: AnimeCharacterRig;
+      spec: (typeof GRADUATE_LINEUP)[number];
+      flyingCap: { cap: THREE.Group; tassel: THREE.Group };
+    }[] = GRADUATE_LINEUP.map((spec) => {
+      const rig = buildAnimeCharacterRig(spec.id, {
+        graduationGown: true,
+        hasCap: true,
+      });
+      scene.add(rig.root);
+
+      const flyingCap = createStandAloneMortarboard();
+      flyingCap.cap.visible = false;
+      scene.add(flyingCap.cap);
+
+      return { rig, spec, flyingCap };
+    });
+
+    const handleResize = () => {
+      const w = host.clientWidth || window.innerWidth;
+      const h = host.clientHeight || window.innerHeight;
+      r.setSize(w, h, false);
+      camera.aspect = w / h;
+      // Slightly wider field-of-view on portrait/mobile screens so all 6 graduates frame cleanly
+      camera.fov = w < 640 ? 54 : 38;
+      camera.updateProjectionMatrix();
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+
+    const TOTAL_MS = 6000;
     const start = performance.now();
     let rafId = 0;
     let capLiftPlayed = false;
     let revealPlayed = false;
 
-    const render = (now: number) => {
+    const renderFrame = (now: number) => {
       const elapsedMs = now - start;
       const tSec = elapsedMs / 1000;
       const pct = Math.min(1, elapsedMs / TOTAL_MS);
       setProgress(pct);
 
-      if (tSec >= 2.15 && tSec < 3.65) {
+      if (tSec >= 2.85 && tSec < 4.25) {
         setPhase((prev) => (prev === 'arrival' ? 'celebration' : prev));
         if (!capLiftPlayed) {
           capLiftPlayed = true;
           if (audioEnabledRef.current) meridianAudio.playCapLift(true);
         }
-      } else if (tSec >= 3.65 && tSec < 5.05) {
+      } else if (tSec >= 4.25 && tSec < 5.45) {
         setPhase((prev) => (prev !== 'reveal' && prev !== 'exit' ? 'reveal' : prev));
         if (!revealPlayed) {
           revealPlayed = true;
           if (audioEnabledRef.current) meridianAudio.playSignatureAndVoice(true);
         }
-      } else if (tSec >= 5.05) {
+      } else if (tSec >= 5.45) {
         setPhase('exit');
       }
 
-      const w = canvas.clientWidth || window.innerWidth;
-      const h = canvas.clientHeight || window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-        canvas.width = Math.floor(w * dpr);
-        canvas.height = Math.floor(h * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Camera progression:
+      // 0 - 1.5s: cinematic dolly in on standing cohort
+      // 1.5 - 3.1s: subtle tracking as graduates walk forward
+      // 3.1 - 4.4s: smooth tilt upward following caps soaring skyward
+      const dollyT = Math.min(1, tSec / 3.1);
+      const tiltT = Math.max(0, Math.min(1, (tSec - 3.15) / 1.1));
+      const smoothTilt = tiltT * tiltT * (3 - 2 * tiltT);
 
-      // Camera pans gently downward from courtyard as we tilt up to the sky during cap toss
-      const tiltProgress = Math.max(0, Math.min(1, (tSec - 2.35) / 1.35));
-      const easedTilt = tiltProgress * tiltProgress * (3 - 2 * tiltProgress);
-      const cameraPanY = easedTilt * h * 0.42;
+      camera.position.set(
+        Math.sin(tSec * 0.45) * 0.12,
+        1.48 - dollyT * 0.1 + smoothTilt * 0.25,
+        6.2 - dollyT * 1.35
+      );
+      camera.lookAt(0, 1.25 + smoothTilt * 2.55, 0.2);
 
-      drawCampusCourtyard(ctx, w, h, tSec, cameraPanY);
+      // Character & cap animation
+      const walkT = Math.min(1, tSec / 2.85);
+      const walkEase = 1 - Math.pow(1 - walkT, 1.25);
+      const isTossing = tSec >= 3.0;
+      const tossTime = Math.max(0, tSec - 3.0);
 
-      // Draw all 6 graduates walking forward then throwing caps
-      const walkProgress = Math.min(1, tSec / 2.1);
-      const walkEase = 1 - Math.pow(1 - walkProgress, 1.4);
-      const baseScale = Math.min(1.45, Math.max(0.75, Math.min(w / 920, h / 640) * 1.32));
+      for (const { rig, spec, flyingCap } of graduates) {
+        const z = spec.zStart + (spec.zEnd - spec.zStart) * walkEase;
+        const stride = walkT < 0.88 ? 0.92 : Math.max(0, (1 - walkT) / 0.12);
+        const blink = Math.sin(tSec * 1.7 + spec.phaseShift * 2) > 0.965;
 
-      const isMobile = w < 640;
-      const spreadFactor = isMobile ? 1.18 : 1.0;
+        // Anticipation crouch & smooth upward throw of mortarboards
+        const prep = Math.max(0, Math.min(1, (tSec - 2.7) / 0.3));
+        const throwUp = Math.max(0, Math.min(1, (tSec - 2.95) / 0.32));
+        const rightShoulderX = isTossing
+          ? -2.55 * throwUp
+          : -0.15 + prep * 0.35;
+        const leftShoulderX = isTossing ? -2.05 * throwUp : undefined;
 
-      for (const grad of GRADUATE_LINEUP) {
-        const startY = h * 0.69;
-        const endY = h * (0.83 + grad.depthOffset);
-        const charY = startY + (endY - startY) * walkEase + cameraPanY;
-        const charX = w * 0.5 + grad.xOffset * w * spreadFactor * (0.58 + 0.42 * walkEase);
-        const charScale = baseScale * (0.72 + 0.32 * walkEase);
-
-        // Stride eases smoothly to stop at 2.1s
-        const strideEnv = walkProgress < 0.85 ? 1 : Math.max(0, 1 - (walkProgress - 0.85) / 0.15);
-        const walkPhase = tSec * 7.2 + grad.phaseShift;
-
-        // Arm toss animation (2.1s -> 2.7s)
-        const tossPrep = Math.max(0, Math.min(1, (tSec - 1.95) / 0.35));
-        const tossUp = Math.max(0, Math.min(1, (tSec - 2.25) / 0.35));
-        const rightArmAngle =
-          strideEnv * Math.sin(walkPhase) * 0.45 -
-          tossPrep * 0.35 -
-          tossUp * 2.45;
-        const leftArmAngle =
-          -strideEnv * Math.sin(walkPhase) * 0.45 - tossUp * 1.95;
-
-        const isTossing = tSec >= 2.25;
-        const blink = Math.sin(tSec * 1.8 + grad.phaseShift * 2) > 0.96;
-
-        drawMeridianCharacter(ctx, grad.id, {
-          x: charX,
-          y: charY,
-          scale: charScale,
-          walkPhase,
-          strideAmp: strideEnv,
-          leftArmAngle,
-          rightArmAngle,
-          lookUp: isTossing ? Math.min(1, (tSec - 2.25) * 2.2) : 0,
+        poseAnimeCharacter(rig, {
+          x: spec.xPos,
+          z,
+          rotY: -spec.xPos * 0.08,
+          walkPhase: tSec * 6.4 + spec.phaseShift,
+          strideAmp: stride,
+          rightShoulderX,
+          rightElbowX: isTossing ? -0.25 : undefined,
+          leftShoulderX,
+          headPitch: isTossing ? -0.38 * throwUp : 0,
           expression: isTossing ? 'excited' : 'smile',
           blink,
-          graduationGown: true,
-          wearingCap: !isTossing,
-          tasselSwing: Math.sin(walkPhase) * 0.15 * strideEnv,
+          timeSec: tSec,
+          capDetached: isTossing,
+          tasselSwing: Math.sin(tSec * 5 + spec.phaseShift) * 0.14 * stride,
         });
 
-        // Detached ascending graduation cap after t = 2.25s
         if (isTossing) {
-          const flyT = tSec - 2.25;
-          const capOriginY = charY - 128 * charScale;
-          // Parabolic skyward arc
-          const capY = capOriginY - (h * 0.56 * flyT - h * 0.1 * flyT * flyT);
-          const capX = charX + grad.capSpreadX * w * flyT;
-          drawGraduationCap(
-            ctx,
-            capX,
-            capY,
-            charScale * 0.95,
-            flyT * grad.capSpin,
-            Math.sin(flyT * 9 + grad.phaseShift) * 0.55
+          flyingCap.cap.visible = true;
+          const capStartY = 1.74;
+          const vy = 4.65;
+          const g = 3.6;
+          flyingCap.cap.position.set(
+            spec.xPos + spec.capSpreadX * tossTime,
+            capStartY + vy * tossTime - 0.5 * g * tossTime * tossTime,
+            z + spec.capSpreadZ * tossTime
           );
+          flyingCap.cap.rotation.set(
+            spec.capSpin[0] * tossTime,
+            spec.capSpin[1] * tossTime,
+            spec.capSpin[2] * tossTime
+          );
+          flyingCap.tassel.rotation.z = Math.sin(tossTime * 12) * 0.65;
         }
       }
 
+      r.render(scene, camera);
+
       if (elapsedMs < TOTAL_MS) {
-        rafId = requestAnimationFrame(render);
+        rafId = requestAnimationFrame(renderFrame);
       } else {
         onComplete();
       }
     };
 
-    rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(renderFrame);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleResize);
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry?.dispose();
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) m?.dispose();
+        }
+      });
+      r.dispose();
+    };
   }, [prefersReducedMotion, onComplete]);
 
   const handleAudioToggle = async () => {
@@ -359,59 +394,51 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 overflow-hidden bg-[#171B18] text-[#F5F3EE] transition-opacity duration-700 ${
+      className={`fixed inset-0 z-50 overflow-hidden bg-[#040B1A] text-[#F5F3EE] transition-opacity duration-700 ${
         phase === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
-      aria-label="MERIDIAN Cartoon Launch Experience"
+      aria-label="MERIDIAN 3D Launch Experience"
     >
-      {/* Scene 1 & 2: Full-Bleed 60fps Cartoon Graduation Ceremony */}
+      {/* Scene 1–3: Full-Screen 3D Anime University Courtyard Ceremony */}
       {!prefersReducedMotion && (
-        <canvas
-          ref={canvasRef}
+        <div
+          ref={containerRef}
           className={`absolute inset-0 w-full h-full transition-opacity duration-900 ease-out ${
-            isRevealPhase ? 'opacity-0' : 'opacity-100'
+            isRevealPhase ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         />
       )}
 
-      {/* Scene 3: Space-Cartoon Orbital Universe for Logo Reveal */}
+      {/* Scene 4–6: Starry Zenith Logo Reveal Backdrop */}
       <div
-        className="absolute inset-0 transition-opacity duration-900 ease-out"
-        style={{
-          opacity: isRevealPhase ? 1 : 0,
-          background:
-            'radial-gradient(circle at 52% 28%, #28302A 0%, #1B201D 48%, #121513 100%)',
-        }}
+        className={`absolute inset-0 transition-opacity duration-900 ease-out ${
+          isRevealPhase ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
       >
-        <AmbientSpaceCanvas
-          mode="hero"
-          theme="dark"
-          reducedMotion={prefersReducedMotion}
-          className="absolute inset-0 w-full h-full"
-        />
+        <StarryNightCanvas reducedMotion={prefersReducedMotion} />
       </div>
 
-      {/* Top Subtle Header */}
+      {/* Top Subtle Cinematic Header */}
       <div className="relative z-20 flex items-center justify-between px-6 sm:px-10 pt-6">
         <div
           className={`text-[11px] font-medium uppercase tracking-[0.22em] transition-colors ${
-            isRevealPhase ? 'text-[#F5F3EE]/80' : 'text-[#202421]/85'
+            isRevealPhase ? 'text-[#F5F3EE]/85' : 'text-[#202421]/85'
           }`}
         >
           Class of 2026 · Beginning of Trajectory
         </div>
         <div
           className={`text-[11px] font-medium uppercase tracking-[0.18em] hidden sm:block ${
-            isRevealPhase ? 'text-[#F5F3EE]/70' : 'text-[#202421]/75'
+            isRevealPhase ? 'text-[#F5F3EE]/75' : 'text-[#202421]/75'
           }`}
         >
-          {phase === 'arrival' && 'Arrival'}
+          {phase === 'arrival' && 'Courtyard Arrival'}
           {phase === 'celebration' && 'Celebration'}
-          {isRevealPhase && 'Meridian'}
+          {isRevealPhase && 'TrackMeridian'}
         </div>
       </div>
 
-      {/* Scene 3 & 4: Illuminated MERIDIAN Logo Reveal */}
+      {/* Scene 4: Illuminated MERIDIAN Logo Reveal */}
       <div
         className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 transition-all duration-700 ease-out ${
           isRevealPhase
@@ -419,16 +446,16 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
             : 'opacity-0 scale-95 translate-y-4'
         }`}
       >
-        <div className="relative rounded-3xl px-8 sm:px-11 py-8 bg-[#1B201D]/74 backdrop-blur-xl border border-[#F5F3EE]/16 shadow-[0_28px_80px_rgba(0,0,0,0.48)] flex flex-col items-center gap-3.5 text-center overflow-hidden">
+        <div className="relative rounded-3xl px-8 sm:px-11 py-8 bg-[#0B142B]/72 backdrop-blur-xl border border-[#C8DAFA]/20 shadow-[0_28px_80px_rgba(0,0,0,0.52)] flex flex-col items-center gap-3.5 text-center overflow-hidden">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-20 w-72 h-72 rounded-full bg-[#99A788]/22 blur-3xl"
+            className="pointer-events-none absolute -top-20 w-72 h-72 rounded-full bg-[#A6B397]/22 blur-3xl"
           />
           <MeridianLogo size="hero" variant="dark" withShine={isRevealPhase} />
-          <p className="text-[12.5px] sm:text-[13.5px] tracking-[0.18em] uppercase text-[#C8C8C0] font-medium">
+          <p className="text-[12.5px] sm:text-[13.5px] tracking-[0.18em] uppercase text-[#DCE3F2] font-medium">
             Learn · Build · Connect · Advance
           </p>
-          <p className="text-[12px] text-[#989C94]">
+          <p className="text-[12px] text-[#A4B3CE]">
             Preparing your TrackMeridian workspace...
           </p>
         </div>

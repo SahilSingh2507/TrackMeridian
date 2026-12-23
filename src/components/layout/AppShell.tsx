@@ -25,23 +25,7 @@ import {
 } from 'lucide-react';
 import { ModuleId, MeridianPreferences, SessionContext } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
-import { AmbientSpaceCanvas, SpaceAmbienceMode } from '../ui/AmbientSpaceCanvas';
 import { meridianAudio, WELCOME_PHRASE } from '../../audio/meridianAudio';
-
-function getSpaceModeForModule(moduleId: ModuleId): SpaceAmbienceMode {
-  switch (moduleId) {
-    case 'roadmap':
-      return 'roadmap';
-    case 'skills':
-      return 'skills';
-    case 'practice':
-      return 'practice';
-    case 'developers':
-      return 'developer';
-    default:
-      return 'dashboard';
-  }
-}
 
 export interface NavItem {
   id: ModuleId;
@@ -331,28 +315,22 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <aside className="hidden lg:block w-[264px] shrink-0 bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] sticky top-0 h-screen">
+    <div className="min-h-screen flex bg-transparent text-[var(--text-primary)]">
+      <aside className="hidden lg:block w-[264px] shrink-0 bg-[var(--bg-sidebar)]/84 backdrop-blur-xl border-r border-[var(--border-subtle)] sticky top-0 h-screen">
         {SidebarContent}
       </aside>
 
       {mobileNavOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/30" onClick={() => setMobileNavOpen(false)} />
-          <aside className="relative z-50 w-[280px] max-w-[85vw] bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] h-full">
+          <div className="fixed inset-0 bg-black/45" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative z-50 w-[280px] max-w-[85vw] bg-[var(--bg-sidebar)]/92 backdrop-blur-xl border-r border-[var(--border-subtle)] h-full">
             {SidebarContent}
           </aside>
         </div>
       )}
 
       <div className="flex-1 min-w-0 flex flex-col relative">
-        <AmbientSpaceCanvas
-          mode={getSpaceModeForModule(activeModule)}
-          theme={preferences.theme}
-          reducedMotion={preferences.reducedMotionOverride}
-          className="fixed inset-0 z-0"
-        />
-        <header className="sticky top-0 z-30 h-16 px-4 sm:px-8 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/92 backdrop-blur-md flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-16 px-4 sm:px-8 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/82 backdrop-blur-md flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

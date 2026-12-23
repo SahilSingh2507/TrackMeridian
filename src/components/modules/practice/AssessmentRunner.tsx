@@ -265,7 +265,9 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
 
         {/* Detailed Question Explanations */}
         <div className="space-y-4">
-          <h3 className="font-display text-[18px] font-semibold">Detailed Solutions &amp; Review</h3>
+          <h3 className="font-display text-[18px] font-semibold text-[#F4F7FF] drop-shadow-sm">
+            Detailed Solutions &amp; Review
+          </h3>
           {result.questions.map((q, idx) => (
             <div key={q.id} className="m-surface rounded-3xl p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

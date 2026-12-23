@@ -15,6 +15,7 @@ import { CareerPassportDashboard } from './components/modules/CareerPassportDash
 import { MeridianConnectDashboard } from './components/modules/MeridianConnectDashboard';
 import { MeridianDevelopersDashboard } from './components/modules/MeridianDevelopersDashboard';
 import { ModuleSkeleton } from './components/ui/Primitives';
+import { StarryNightCanvas } from './components/ui/StarryNightCanvas';
 import { meridianApi } from './services/api';
 import {
   CareerCategory,
@@ -248,71 +249,74 @@ export const App: React.FC = () => {
     !session.profile?.profileCompleted;
 
   return (
-    <>
-      {showLaunch && (
-        <LaunchSequence
-          key={launchKey}
-          audioEnabled={preferences.audioEnabled}
-          onToggleAudio={(enabled) => updatePreferences({ audioEnabled: enabled })}
-          reducedMotionOverride={preferences.reducedMotionOverride}
-          onComplete={() => setShowLaunch(false)}
-        />
-      )}
-
-      {!showLaunch && !sessionLoaded && (
-        <div className="min-h-screen bg-[var(--bg-canvas)] p-8 max-w-5xl mx-auto">
-          <ModuleSkeleton />
-        </div>
-      )}
-
-      {!showLaunch && sessionLoaded && !session.authenticated && (
-        <AuthLandingPage
-          preferences={preferences}
-          onUpdatePreferences={updatePreferences}
-          onReplayLaunch={handleReplayLaunch}
-          onAuthenticated={handleAuthenticated}
-          initialDevToken={initialDevToken}
-          initialNotice={authNotice}
-        />
-      )}
-
-      {!showLaunch &&
-        sessionLoaded &&
-        session.authenticated &&
-        (needsProfileSetup || editingProfile) && (
-          <ProfileSetupPage
-            session={session}
-            isEditingExisting={editingProfile && !needsProfileSetup}
-            onSaved={(updated, goToDashboard) => {
-              setSession(updated);
-              if (goToDashboard) setEditingProfile(false);
-            }}
-            onCancelEdit={() => setEditingProfile(false)}
-            onLogout={() => void handleLogout()}
+    <div className="relative min-h-screen">
+      <StarryNightCanvas reducedMotion={preferences.reducedMotionOverride} />
+      <div className="relative z-10 min-h-screen">
+        {showLaunch && (
+          <LaunchSequence
+            key={launchKey}
+            audioEnabled={preferences.audioEnabled}
+            onToggleAudio={(enabled) => updatePreferences({ audioEnabled: enabled })}
+            reducedMotionOverride={preferences.reducedMotionOverride}
+            onComplete={() => setShowLaunch(false)}
           />
         )}
 
-      {!showLaunch &&
-        sessionLoaded &&
-        session.authenticated &&
-        !needsProfileSetup &&
-        !editingProfile && (
-          <AppShell
-            session={session}
-            activeModule={activeModule}
-            onSelectModule={handleSelectModule}
+        {!showLaunch && !sessionLoaded && (
+          <div className="min-h-screen bg-transparent p-8 max-w-5xl mx-auto">
+            <ModuleSkeleton />
+          </div>
+        )}
+
+        {!showLaunch && sessionLoaded && !session.authenticated && (
+          <AuthLandingPage
             preferences={preferences}
             onUpdatePreferences={updatePreferences}
             onReplayLaunch={handleReplayLaunch}
-            onEditProfile={() => setEditingProfile(true)}
-            onLogout={() => void handleLogout()}
-          >
-            <div key={activeModule} className={preferences.reducedMotionOverride ? '' : 'm-module-enter'}>
-              {renderActiveModule()}
-            </div>
-          </AppShell>
+            onAuthenticated={handleAuthenticated}
+            initialDevToken={initialDevToken}
+            initialNotice={authNotice}
+          />
         )}
-    </>
+
+        {!showLaunch &&
+          sessionLoaded &&
+          session.authenticated &&
+          (needsProfileSetup || editingProfile) && (
+            <ProfileSetupPage
+              session={session}
+              isEditingExisting={editingProfile && !needsProfileSetup}
+              onSaved={(updated, goToDashboard) => {
+                setSession(updated);
+                if (goToDashboard) setEditingProfile(false);
+              }}
+              onCancelEdit={() => setEditingProfile(false)}
+              onLogout={() => void handleLogout()}
+            />
+          )}
+
+        {!showLaunch &&
+          sessionLoaded &&
+          session.authenticated &&
+          !needsProfileSetup &&
+          !editingProfile && (
+            <AppShell
+              session={session}
+              activeModule={activeModule}
+              onSelectModule={handleSelectModule}
+              preferences={preferences}
+              onUpdatePreferences={updatePreferences}
+              onReplayLaunch={handleReplayLaunch}
+              onEditProfile={() => setEditingProfile(true)}
+              onLogout={() => void handleLogout()}
+            >
+              <div key={activeModule} className={preferences.reducedMotionOverride ? '' : 'm-module-enter'}>
+                {renderActiveModule()}
+              </div>
+            </AppShell>
+          )}
+      </div>
+    </div>
   );
 };
 

@@ -22,7 +22,6 @@ import {
 import { ApiError, meridianApi } from '../../services/api';
 import { MeridianPreferences, SessionContext } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
-import { AmbientSpaceCanvas } from '../ui/AmbientSpaceCanvas';
 import { StateBanner } from '../ui/Primitives';
 import { meridianAudio } from '../../audio/meridianAudio';
 
@@ -472,15 +471,9 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col relative overflow-x-hidden">
-      <AmbientSpaceCanvas
-        mode="auth"
-        theme={preferences.theme}
-        reducedMotion={preferences.reducedMotionOverride}
-        className="fixed inset-0 z-0"
-      />
+    <div className="min-h-screen bg-transparent text-[var(--text-primary)] flex flex-col relative overflow-x-hidden">
       {/* Top Gateway Header */}
-      <header className="relative z-10 h-16 px-5 sm:px-10 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md flex items-center justify-between">
+      <header className="relative z-10 h-16 px-5 sm:px-10 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/82 backdrop-blur-md flex items-center justify-between">
         <MeridianLogo size="md" subtitle="TrackMeridian Gateway" />
 
         <div className="flex items-center gap-2">
@@ -534,13 +527,13 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
       {/* Main Split Authentication Surface */}
       <main className="relative z-10 flex-1 px-4 sm:px-8 py-8 sm:py-12 max-w-[1220px] w-full mx-auto flex flex-col justify-center gap-8">
         <div className="max-w-2xl space-y-2 animate-fade-up">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-olive-strong)]">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#BFD4F7]">
             Authenticated Access Portal
           </div>
-          <h1 className="font-display text-[28px] sm:text-[36px] font-semibold leading-tight">
+          <h1 className="font-display text-[28px] sm:text-[36px] font-semibold leading-tight text-[#F4F7FF] drop-shadow-sm">
             Sign in to your personal MERIDIAN workspace.
           </h1>
-          <p className="text-[14.5px] text-[var(--text-secondary)] leading-relaxed">
+          <p className="text-[14.5px] text-[#C3D3EE] leading-relaxed">
             Every profile, roadmap, milestone, and developer workspace is securely isolated and persisted in your account.
           </p>
         </div>
