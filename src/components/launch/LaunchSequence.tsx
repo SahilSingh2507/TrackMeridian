@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
-import { MeridianLogo } from '../ui/MeridianLogo';
+import { TM_LOGO_SRC, TMLogoZoomModal } from '../ui/MeridianLogo';
 import { StarryNightCanvas } from '../ui/StarryNightCanvas';
 import { AnimeCharacterId } from '../anime3d/animeCast';
 import {
@@ -144,6 +144,9 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<LaunchPhase>('arrival');
+  const [logoZoomOpen, setLogoZoomOpen] = useState(false);
+  const logoZoomOpenRef = useRef(false);
+  logoZoomOpenRef.current = logoZoomOpen;
 
   const prefersReducedMotion =
     reducedMotionOverride ||
@@ -153,7 +156,7 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
   useEffect(() => {
     void meridianAudio.preload();
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !logoZoomOpenRef.current) {
         meridianAudio.stopAll();
         onComplete();
       }
@@ -165,12 +168,17 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
   // Accessible 2.2s reduced-motion sequence
   useEffect(() => {
     if (!prefersReducedMotion) return;
-    const start = performance.now();
+    let lastTick = performance.now();
+    let elapsed = 0;
     const total = 2200;
     let voicePlayed = false;
 
     const timer = window.setInterval(() => {
-      const elapsed = performance.now() - start;
+      const now = performance.now();
+      const dt = now - lastTick;
+      lastTick = now;
+      if (logoZoomOpenRef.current) return;
+      elapsed += dt;
       const pct = Math.min(1, elapsed / total);
       setProgress(pct);
       if (pct >= 0.22 && !voicePlayed) {
@@ -252,13 +260,18 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
     window.addEventListener('resize', handleResize);
 
     const TOTAL_MS = 6000;
-    const start = performance.now();
+    let lastNow = performance.now();
+    let elapsedMs = 0;
     let rafId = 0;
     let capLiftPlayed = false;
     let revealPlayed = false;
 
     const renderFrame = (now: number) => {
-      const elapsedMs = now - start;
+      const dt = now - lastNow;
+      lastNow = now;
+      if (!logoZoomOpenRef.current) {
+        elapsedMs += dt;
+      }
       const tSec = elapsedMs / 1000;
       const pct = Math.min(1, elapsedMs / TOTAL_MS);
       setProgress(pct);
@@ -438,7 +451,7 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
         </div>
       </div>
 
-      {/* Scene 4: Illuminated MERIDIAN Logo Reveal */}
+      {/* Scene 4: Illuminated TM Logo Reveal */}
       <div
         className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 transition-all duration-700 ease-out ${
           isRevealPhase
@@ -446,16 +459,43 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
             : 'opacity-0 scale-95 translate-y-4'
         }`}
       >
-        <div className="relative rounded-3xl px-8 sm:px-11 py-8 bg-[#0B142B]/72 backdrop-blur-xl border border-[#C8DAFA]/20 shadow-[0_28px_80px_rgba(0,0,0,0.52)] flex flex-col items-center gap-3.5 text-center overflow-hidden">
+        <div className="relative rounded-3xl px-6 sm:px-10 py-7 sm:py-8 bg-[#0B142B]/72 backdrop-blur-xl border border-[#C8DAFA]/20 shadow-[0_28px_80px_rgba(0,0,0,0.52)] flex flex-col items-center gap-4 text-center overflow-hidden max-w-[92vw] sm:max-w-[540px]">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-20 w-72 h-72 rounded-full bg-[#A6B397]/22 blur-3xl"
           />
-          <MeridianLogo size="hero" variant="dark" withShine={isRevealPhase} />
-          <p className="text-[12.5px] sm:text-[13.5px] tracking-[0.18em] uppercase text-[#DCE3F2] font-medium">
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 transition-opacity duration-1000 ${
+              isRevealPhase ? 'opacity-100' : 'opacity-0'
+            } bg-[radial-gradient(circle_at_50%_42%,rgba(196,181,253,0.22),transparent_65%)]`}
+          />
+          <button
+            type="button"
+            onClick={() => setLogoZoomOpen(true)}
+            title="Click or tap to zoom logo"
+            aria-label="Click or tap to zoom TM logo"
+            className={`pointer-events-auto cursor-zoom-in relative overflow-hidden rounded-2xl border border-[#E5DFFF]/35 shadow-[0_0_45px_rgba(167,139,250,0.32)] transition-all duration-700 ease-out hover:scale-[1.02] active:scale-[0.99] ${
+              isRevealPhase ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+            }`}
+          >
+            <img
+              src={TM_LOGO_SRC}
+              alt="TrackMeridian TM Logo"
+              className="w-[290px] sm:w-[400px] md:w-[440px] max-w-full h-auto aspect-[2/1] object-contain block select-none"
+              draggable={false}
+            />
+            {isRevealPhase && (
+              <div
+                className="pointer-events-none absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/55 to-transparent animate-shine"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+          <p className="relative text-[12.5px] sm:text-[13.5px] tracking-[0.18em] uppercase text-[#DCE3F2] font-medium">
             Learn · Build · Connect · Advance
           </p>
-          <p className="text-[12px] text-[#A4B3CE]">
+          <p className="relative text-[12px] text-[#A4B3CE]">
             Preparing your TrackMeridian workspace...
           </p>
         </div>
@@ -502,6 +542,7 @@ export const LaunchSequence: React.FC<LaunchSequenceProps> = ({
           />
         </div>
       </div>
+      <TMLogoZoomModal open={logoZoomOpen} onClose={() => setLogoZoomOpen(false)} />
     </div>
   );
 };

@@ -254,8 +254,8 @@ export const PracticeArenaDashboard: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-up">
       {/* Arena Header with Animated Feature Visual */}
-      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-        <div className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
+      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-olive-strong)]">
               <Sparkles className="w-3.5 h-3.5" />
@@ -287,18 +287,25 @@ export const PracticeArenaDashboard: React.FC = () => {
           </div>
         </div>
 
-        <FeatureVisualMotion
-          kind={section === 'coding' ? 'coding' : 'practice'}
-          variant="dashboard"
-          imageSrc={section === 'coding' ? '/images/coding-arena.jpg' : '/images/practice-arena.jpg'}
-          imageAlt={
-            section === 'coding'
-              ? 'Animated MERIDIAN Coding Arena developer workspace'
-              : 'Animated MERIDIAN Multidisciplinary Practice Arena'
-          }
-          priority
-          className="lg:col-span-4 min-h-[200px] lg:min-h-[235px]"
-        />
+        {section === 'coding' ? (
+          <FeatureVisualMotion
+            kind="coding"
+            variant="dashboard"
+            imageSrc="/images/coding-arena.jpg"
+            imageAlt="Animated MERIDIAN Coding Arena developer workspace"
+            priority
+            className="lg:col-span-5 h-full min-h-[200px] lg:min-h-[235px]"
+          />
+        ) : (
+          <div className="lg:col-span-5 w-full bg-[#090B1A] flex items-center justify-center overflow-hidden">
+            <img
+              src="/images/practice-arena.jpg"
+              alt="Practice Arena — SRM University campus, students with TM branding, laptop, study books, and Practice Arena checklist"
+              loading="eager"
+              className="w-full h-auto aspect-[1672/941] object-contain block"
+            />
+          </div>
+        )}
       </div>
 
       {/* 5-Section Navigation */}

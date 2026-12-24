@@ -176,7 +176,15 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                   isSelecting ? 'm-card-selecting' : ''
                 }`}
               >
-                {visual ? (
+                {ws.id === 'practice' ? (
+                  <div className="h-40 w-full bg-[#090B1A] flex items-center justify-center overflow-hidden">
+                    <img
+                      src="/images/practice-arena.jpg"
+                      alt={ws.label}
+                      className="w-full h-full object-contain block"
+                    />
+                  </div>
+                ) : visual ? (
                   <FeatureVisualMotion
                     kind={visual.kind}
                     variant="card"

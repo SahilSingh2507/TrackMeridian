@@ -196,16 +196,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   const SidebarContent = (
     <div className="flex flex-col h-full">
       <div className="px-5 pt-6 pb-5 flex items-center justify-between border-b border-[var(--border-subtle)]">
-        <button
-          type="button"
-          onClick={() => {
+        <MeridianLogo
+          size="sm"
+          onWordmarkClick={() => {
             onSelectModule(userRole === 'developer' || userRole === 'admin' ? 'developers' : 'home');
             setMobileNavOpen(false);
           }}
-          className="cursor-pointer text-left"
-        >
-          <MeridianLogo size="sm" />
-        </button>
+        />
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
