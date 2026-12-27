@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Plus, RefreshCw } from 'lucide-react';
 import { meridianApi } from '../../services/api';
 import { SkillMetric } from '../../types/meridian';
-import { FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 import {
   MetricTile,
   ModuleSkeleton,
@@ -120,14 +119,14 @@ export const SkillIntelligenceDashboard: React.FC = () => {
             </button>
           </div>
         </div>
-        <FeatureVisualMotion
-          kind="skills"
-          variant="dashboard"
-          imageSrc="/images/skill-intelligence.jpg"
-          imageAlt="Animated MERIDIAN Skill Intelligence evaluation"
-          priority
-          className="lg:col-span-5 min-h-[200px] lg:min-h-[230px]"
-        />
+        <div className="lg:col-span-5 min-h-[200px] lg:min-h-[230px] bg-[var(--bg-surface-muted)] flex items-center justify-center overflow-hidden">
+          <img
+            src="/images/skill-intelligence.gif"
+            alt="Animated MERIDIAN Skill Intelligence evaluation"
+            loading="eager"
+            className="w-full h-full object-contain block"
+          />
+        </div>
       </div>
 
       {banner && (

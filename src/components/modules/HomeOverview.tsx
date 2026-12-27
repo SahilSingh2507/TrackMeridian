@@ -24,6 +24,16 @@ const MODULE_VISUALS: Partial<Record<ModuleId, { src: string; kind: FeatureVisua
   developers: { src: '/images/developer-workspace.jpg', kind: 'developers' },
 };
 
+const CUSTOM_CARD_VISUALS: Partial<Record<ModuleId, string>> = {
+  skills: '/images/skill-intelligence.gif',
+  learning: '/images/learning-hub.gif',
+  interview: '/images/ai-interview-studio.gif',
+  projects: '/images/project-intelligence-lab.gif',
+  placements: '/images/placement-hub.gif',
+  passport: '/images/career-passport-hero.jpg',
+  connect: '/images/meridian-connect-hero.jpg',
+};
+
 export const HomeOverview: React.FC<HomeOverviewProps> = ({
   session,
   onSelectModule,
@@ -182,6 +192,14 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                       src="/images/practice-arena.jpg"
                       alt={ws.label}
                       className="w-full h-full object-contain block"
+                    />
+                  </div>
+                ) : CUSTOM_CARD_VISUALS[ws.id] ? (
+                  <div className="h-40 w-full bg-[var(--bg-surface-muted)] flex items-center justify-center overflow-hidden">
+                    <img
+                      src={CUSTOM_CARD_VISUALS[ws.id]}
+                      alt={ws.label}
+                      className="w-full h-full object-contain block transition-transform duration-700 ease-out group-hover:scale-[1.025]"
                     />
                   </div>
                 ) : visual ? (

@@ -586,9 +586,17 @@ export interface ConnectProfile {
   name: string;
   role: string;
   company: string;
+  companyId?: string;
+  contactType?: 'recruiter' | 'founder' | 'engineer' | 'mentor' | 'alumni';
   sharedContext: string;
   status: 'Draft Ready' | 'Sent' | 'In Conversation';
   outreachNote: string;
+  linkedinUrl?: string;
+  publicProfileUrl?: string;
+  verifiedEmail?: string;
+  emailVerifiedByUser?: boolean;
+  sourceAttribution?: string;
+  lastVerifiedAt?: string;
   updatedAt: string;
 }
 
@@ -665,4 +673,691 @@ export interface DeveloperWorkspaceData {
       created_at: string;
     }[];
   } | null;
+}
+
+// ==================== INDUSTRY-DRIVEN ENGINEERING ROADMAP TYPES ====================
+
+export type SkillPriority = 'essential' | 'recommended' | 'optional';
+
+export interface IndustryCatalogRoleSummary {
+  roleId: string;
+  roleTitle: string;
+  specializationId: string;
+  specializationName: string;
+  domainId: string;
+  domainName: string;
+  domainSlug: string;
+  isBenchmarkRole: boolean;
+  headline: string;
+  coreSkills: string[];
+}
+
+export interface IndustryCatalogDomain {
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string;
+  specializationsCount: number;
+  roles: IndustryCatalogRoleSummary[];
+}
+
+export interface IndustryCoverageReport {
+  generatedAt: string;
+  totalDisciplines: number;
+  totalSpecializations: number;
+  benchmarkRolesVerified: number;
+  benchmarkChecks: {
+    roleId: string;
+    roleTitle: string;
+    domainName: string;
+    specializationName: string;
+    essentialSkillsCount: number;
+    totalSkillsCount: number;
+    modulesCount: number;
+    topicsCount: number;
+    exercisesCount: number;
+    toolsCount: number;
+    projectsCount: number;
+    interviewQuestionsCount: number;
+    handwrittenNotesSupported: boolean;
+    status: string;
+  }[];
+  disciplineSummary: {
+    categoryId: string;
+    categoryName: string;
+    slug: string;
+    specializationsCount: number;
+    dedicatedIndustryRolesCount: number;
+    totalTargetRoles: number;
+    handwrittenNotesEngine: string;
+    toolEcosystemAvailable: boolean;
+    domainProjectsAvailable: boolean;
+  }[];
+}
+
+export interface IndustrySkillItem {
+  name: string;
+  priority: SkillPriority;
+  level: string;
+}
+
+export interface IndustrySkillCategory {
+  categoryName: string;
+  skills: IndustrySkillItem[];
+}
+
+export interface IndustryTopic {
+  id: string;
+  title: string;
+  difficulty: string;
+  estimatedMinutes: number;
+  prerequisites: string[];
+  exercises: string[];
+}
+
+export interface IndustryLearningModule {
+  id: string;
+  order: number;
+  title: string;
+  description: string;
+  topics: IndustryTopic[];
+}
+
+export interface IndustryToolSpec {
+  name: string;
+  category: string;
+  licenseType: 'Free / Open Source' | 'Commercial (Paid)' | 'Educational / Student License Available' | 'Freemium';
+  licenseNote: string;
+  whatItIsUsedFor: string;
+  whereCompaniesUseIt: string;
+  prerequisites: string[];
+  tutorials: string[];
+  guidedExercises: string[];
+  realisticToolProject: string;
+}
+
+export interface IndustryProjectSpec {
+  id: string;
+  title: string;
+  industryContext: string;
+  problemStatement: string;
+  requiredKnowledge: string[];
+  toolsAndSoftware: string[];
+  steps: string[];
+  deliverables: string[];
+  evaluationCriteria: string[];
+  portfolioGuidance: string;
+  interviewQuestions: string[];
+}
+
+export interface IndustryPlacementPrep {
+  interviewQuestions: {
+    question: string;
+    expectedPoints: string;
+    commonTrap: string;
+  }[];
+  caseStudy: {
+    title: string;
+    scenario: string;
+    analysisPrompts: string[];
+  };
+  toolAssessment: string;
+  resumeKeywords: string[];
+}
+
+export interface IndustryJobRoleProfile {
+  roleId: string;
+  roleTitle: string;
+  domainId: string;
+  domainName: string;
+  domainSlug: string;
+  specializationId: string;
+  specializationName: string;
+  isBenchmarkRole: boolean;
+  headline: string;
+  companyExpectations: string[];
+  entryLevelExpectations: string[];
+  advancedSpecializationSkills: string[];
+  commonInterviewRequirements: string[];
+  industryStandards: string[];
+  skillCategories: IndustrySkillCategory[];
+  modules: IndustryLearningModule[];
+  tools: IndustryToolSpec[];
+  projects: IndustryProjectSpec[];
+  placementPrep: IndustryPlacementPrep;
+}
+
+export interface HandwrittenNoteData {
+  topicId: string;
+  topicTitle: string;
+  roleId: string;
+  roleTitle: string;
+  domainName: string;
+  domainSlug: string;
+  difficulty: string;
+  notebookStyle: 'engineering_grid' | 'ruled_lab' | 'blueprint_slate' | 'circuit_pad' | 'process_log';
+  notebookTab: string;
+  estimatedReadMinutes: number;
+  highlightedDefinitions: { term: string; definition: string; color: 'yellow' | 'olive' | 'coral' }[];
+  fundamentalsToAdvanced: { heading: string; body: string }[];
+  mathematicalDerivations: { title: string; steps: string[] }[];
+  diagramSpec: {
+    diagramType: string;
+    title: string;
+    caption: string;
+    annotations: string[];
+  };
+  solvedNumerical: {
+    title: string;
+    given: string;
+    toFind: string;
+    formulaUsed: string;
+    stepByStepSolution: string[];
+    finalAnswer: string;
+    engineeringSanityCheck: string;
+  };
+  industryExample: string;
+  commonMistakes: string[];
+  advancedInsights: string;
+  formulaSheet: { label: string; expr: string }[];
+  interviewExplainer: string;
+  quiz: { id: string; prompt: string; options: string[] }[];
+}
+
+export interface IndustryVideoResource {
+  id: string;
+  creatorName: string;
+  creatorCredential: string;
+  creatorRegion: string;
+  sourceTier: 'industry_practitioner' | 'tool_expert' | 'case_study_creator' | 'technical_educator' | 'supplementary_academic';
+  videoTitle: string;
+  videoId: string | null;
+  videoUrl: string;
+  thumbnailUrl: string | null;
+  language: string;
+  duration: string;
+  difficulty: string;
+  skillsCovered: string[];
+  whyRecommended: string;
+  industryRelevance: string;
+  verificationStatus: 'verified' | 'unverified';
+  verificationSource: string;
+}
+
+export interface IndustryResourceBundle {
+  roleId: string;
+  roleTitle: string;
+  youtubeApiConfigured: boolean;
+  primaryIndustryResources: IndustryVideoResource[];
+  supplementaryAcademicResources: IndustryVideoResource[];
+}
+
+export interface IndustryRoleProgression {
+  roleId: string;
+  roleTitle: string;
+  overallReadiness: number;
+  readinessTier: string;
+  criteriaBreakdown: {
+    key: string;
+    label: string;
+    weightPercent: number;
+    scorePercent: number;
+  }[];
+  stats: {
+    totalTopics: number;
+    masteredCount: number;
+    practicedCount: number;
+    inProgressCount: number;
+    doneToolTasks: number;
+    totalToolTasks: number;
+    completedProjectsCount: number;
+    totalProjectsCount: number;
+  };
+  topicProgress: Record<
+    string,
+    {
+      topicId: string;
+      topicTitle: string;
+      notesRead: boolean;
+      exercisesCompleted: number[];
+      quizAttempts: number;
+      bestQuizScore: number;
+      masteryStatus: 'not_started' | 'in_progress' | 'practiced' | 'mastered';
+      revisionCount: number;
+      nextRevisionAt: string | null;
+      lastStudiedAt: string;
+    }
+  >;
+  toolProgress: Record<
+    string,
+    {
+      toolName: string;
+      exercisesDone: number[];
+      projectCompleted: boolean;
+      updatedAt: string;
+    }
+  >;
+  projectProgress: Record<
+    string,
+    {
+      projectId: string;
+      completedSteps: number[];
+      deliverablesChecked: number[];
+      status: 'not_started' | 'in_progress' | 'completed';
+      reflectionNotes: string;
+      linkedUserProjectId: string | null;
+      updatedAt: string;
+    }
+  >;
+  placementProgress: {
+    practicedQuestions: number[];
+    caseStudyCompleted: boolean;
+    caseStudyNotes: string;
+    toolAssessmentCompleted: boolean;
+    resumeKeywordsChecked: string[];
+    projectPitchNotes: string;
+  };
+  revisionDue: {
+    topicId: string;
+    topicTitle: string;
+    nextRevisionAt: string;
+    masteryStatus: string;
+  }[];
+  skillGapAnalysis: {
+    skillName: string;
+    priority: SkillPriority;
+    status: string;
+  }[];
+  disclaimer: string;
+}
+
+export interface AIGeneratedStudyContent {
+  generatorMode: 'live_ai' | 'domain_engine';
+  providerLabel: string;
+  mode: string;
+  topicTitle: string;
+  title: string;
+  sections: { heading: string; body: string }[];
+  disclaimer: string;
+}
+
+// ==================== MERIDIAN CONNECT INTELLIGENCE PLATFORM TYPES ====================
+
+export type ConnectTabId =
+  | 'overview'
+  | 'discover'
+  | 'radar'
+  | 'startups'
+  | 'opportunities'
+  | 'outreach'
+  | 'people'
+  | 'tracker'
+  | 'followups'
+  | 'analytics';
+
+export type CareerTimingStatus = 'ready_to_apply' | 'nearly_ready' | 'developing_skills';
+
+export interface ConnectSkillEvidence {
+  name: string;
+  canonicalKey: string;
+  learningProgressPct: number;
+  demonstratedProficiencyPct: number;
+  evidenceSources: string[];
+}
+
+export interface ConnectUserCareerProfile {
+  userId: string;
+  fullName: string;
+  email: string;
+  isSrmVerified: boolean;
+  headline: string;
+  location: string;
+  availability: string;
+  bio: string;
+  passportSlug: string;
+  academic: AcademicInformation;
+  interests: CareerInterests;
+  detectedDomains: string[];
+  primaryRoadmap: {
+    id: string;
+    specializationId: string;
+    title: string;
+    categoryName: string;
+    targetRole: string;
+    experienceLevel: string;
+    completedCount: number;
+    totalCount: number;
+    progressPct: number;
+  } | null;
+  skillsLedger: ConnectSkillEvidence[];
+  projects: EngineeringProject[];
+  completedProjectsCount: number;
+  solvedCodingCount: number;
+  interviewsCount: number;
+  avgInterviewScore: number;
+  learningItemsCount: number;
+  learningProgressPct: number;
+  demonstratedProficiencyPct: number;
+  careerTimingStatus: CareerTimingStatus;
+  timingHeadline: string;
+  timingReasoning: string;
+  nextGateToReady: string;
+  preferences: {
+    preferredWorkModes: string[];
+    preferredLocations: string[];
+    preferredCompanyCategories: string[];
+    targetRoleTypes: string[];
+  };
+  computedAt: string;
+}
+
+export interface ConnectCompanyLeader {
+  name: string;
+  role: string;
+  profileUrl: string;
+  source: string;
+}
+
+export interface ConnectCompany {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  secondaryCategories: string[];
+  isStartup: boolean;
+  foundingYear: number | null;
+  fundingStage: string;
+  sizeBand: string;
+  domains: string[];
+  specializations: string[];
+  roleTypes: string[];
+  experienceLevels: string[];
+  requiredSkills: string[];
+  techStack: string[];
+  location: string;
+  country: string;
+  workModes: string[];
+  websiteUrl: string;
+  careersUrl: string;
+  description: string;
+  productsFocus: string;
+  hiringSignalStatus: 'verified_opening' | 'careers_portal' | 'speculative_outreach';
+  verificationConfidence: 'verified' | 'public_record' | 'unverified_signal';
+  publicLeaders: ConnectCompanyLeader[];
+  lastVerifiedAt: string;
+}
+
+export interface ConnectMatchedSkill {
+  name: string;
+  demonstratedPct: number;
+  learningPct: number;
+  isVerified: boolean;
+  evidence: string;
+}
+
+export interface ConnectMissingSkill {
+  name: string;
+  importance: 'critical' | 'important' | 'nice_to_have';
+  currentDemonstratedPct: number;
+  currentLearningPct: number;
+  gapPct: number;
+  roadmapRoleId: string;
+  roadmapRoleTitle: string;
+  roadmapModuleTitle: string;
+  learningResourceId: string;
+  learningResourceTitle: string;
+  learningResourceUrl: string;
+  estimatedHours: number;
+  practicalProjectTip: string;
+}
+
+export interface ConnectCompanyMatch {
+  companyId: string;
+  compatibilityScore: number;
+  domainAlignmentScore: number;
+  demonstratedFitScore: number;
+  learningAlignmentScore: number;
+  projectRelevanceScore: number;
+  timingStatus: CareerTimingStatus;
+  status: 'matched' | 'saved' | 'shortlisted' | 'dismissed';
+  whyMatches: string[];
+  explanation: {
+    summary: string;
+    breakdown: {
+      domainAlignment: number;
+      demonstratedFit: number;
+      learningTrajectory: number;
+      projectRelevance: number;
+    };
+    disclaimer: string;
+  };
+  matchedSkills: ConnectMatchedSkill[];
+  missingSkills: ConnectMissingSkill[];
+  eligibilityGaps: string[];
+  recommendedModules: {
+    skillName: string;
+    roadmapRoleId: string;
+    roadmapRoleTitle: string;
+    moduleTitle: string;
+    learningResourceId: string;
+    learningResourceTitle: string;
+    estimatedHours: number;
+  }[];
+  suggestedProject: {
+    title: string;
+    description: string;
+    targetSkills: string[];
+  };
+  matchingProjects: {
+    projectId: string;
+    projectName: string;
+    readiness: number;
+    matchedTech: string[];
+    reason: string;
+  }[];
+  outreachRecommendation: string;
+  meetsEligibility: boolean;
+}
+
+export interface ConnectCompanyListItem {
+  company: ConnectCompany;
+  match: ConnectCompanyMatch;
+  opportunitiesCount?: number;
+  verifiedOpeningsCount?: number;
+  hasVerifiedOpening?: boolean;
+}
+
+export interface ConnectOpportunity {
+  id: string;
+  companyId: string | null;
+  userId: string | null;
+  companyName: string;
+  title: string;
+  roleType: 'internship' | 'full_time' | 'research' | 'collaboration';
+  engineeringDomain: string;
+  workMode: string;
+  location: string;
+  experienceLevel: string;
+  requiredSkills: string[];
+  eligibilityCriteria: string[];
+  description: string;
+  sourceName: string;
+  sourceUrl: string;
+  verificationStatus: 'verified_active' | 'careers_link_only' | 'unverified_signal' | 'speculative';
+  isStale: boolean;
+  lastVerifiedAt: string;
+  createdAt: string;
+  company?: ConnectCompany | null;
+  fitPreview?: {
+    fitScore: number;
+    timingVerdict: CareerTimingStatus;
+    matchedCount: number;
+    missingCount: number;
+  };
+}
+
+export interface ConnectOutreachDraft {
+  id: string;
+  companyId: string | null;
+  opportunityId: string | null;
+  contactId: string | null;
+  outreachMode: 'recruiter' | 'founder' | 'mentor';
+  goalType: string;
+  channel: 'cold_email' | 'linkedin_connect' | 'linkedin_followup' | 'thank_you' | 'referral_request';
+  tone: 'professional' | 'friendly' | 'concise';
+  subjectLine: string;
+  bodyText: string;
+  recipientName: string;
+  recipientRole: string;
+  recipientEmail: string;
+  recipientVerified: boolean;
+  aiReasoning: string[];
+  evidenceUsed: { type: string; label: string; detail: string }[];
+  status: 'draft' | 'approved' | 'sent_confirmed';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConnectOutreachHistoryItem {
+  id: string;
+  draftId: string | null;
+  companyId: string | null;
+  companyName: string;
+  contactId: string | null;
+  channel: string;
+  recipientName: string;
+  recipientEmail: string;
+  subjectLine: string;
+  bodySnapshot: string;
+  userConfirmedSent: boolean;
+  deliveryNote: string;
+  responseStatus: 'awaiting_reply' | 'replied' | 'interview' | 'connected' | 'no_response';
+  sentAt: string;
+  repliedAt: string | null;
+  responseSummary: string;
+}
+
+export type OpportunityTrackerStatus =
+  | 'Discovered'
+  | 'Matched'
+  | 'Opportunity Found'
+  | 'Shortlisted'
+  | 'Outreach Drafted'
+  | 'Contacted'
+  | 'Replied'
+  | 'Interview'
+  | 'Selected'
+  | 'Rejected'
+  | 'Closed';
+
+export interface ConnectApplication {
+  id: string;
+  companyId: string | null;
+  opportunityId: string | null;
+  companyName: string;
+  roleTitle: string;
+  opportunityType: string;
+  sourceType: 'verified_opening' | 'careers_portal' | 'speculative_outreach';
+  sourceUrl: string;
+  lastVerifiedAt: string;
+  status: OpportunityTrackerStatus;
+  appliedDate: string;
+  jobDescription: string;
+  notes: string;
+  responseNotes: string;
+  interviewStage: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConnectFollowUp {
+  id: string;
+  outreachHistoryId: string | null;
+  applicationId: string | null;
+  companyId: string | null;
+  contactId: string | null;
+  recipientName: string;
+  companyName: string;
+  subjectLine: string;
+  channel: string;
+  sentAt: string;
+  daysSinceSent: number;
+  recommendedDate: string;
+  scheduledDate: string;
+  status: 'pending' | 'draft_ready' | 'completed' | 'dismissed';
+  priority: 'low' | 'medium' | 'high';
+  contextSummary: string;
+  suggestedDraft: string;
+  nextBestAction: string;
+  dueNow: boolean;
+}
+
+export interface ConnectOverviewData {
+  profile: ConnectUserCareerProfile;
+  stats: {
+    companiesDiscovered: number;
+    relevantMatches: number;
+    savedCompanies: number;
+    verifiedOpportunitiesFound: number;
+    careerPortalsAvailable: number;
+    draftsGenerated: number;
+    messagesSent: number;
+    pendingFollowUps: number;
+    trackedApplications: number;
+    contactsCount: number;
+  };
+  topMatches: ConnectCompanyListItem[];
+  recentStartups: ConnectCompanyListItem[];
+  recommendedOpportunities: ConnectOpportunity[];
+  pendingFollowUps: ConnectFollowUp[];
+  recentOutreach: ConnectOutreachHistoryItem[];
+  topSkillGaps: {
+    skillName: string;
+    affectedCompanies: number;
+    importance: string;
+    roadmapRoleId: string;
+    roadmapRoleTitle: string;
+    roadmapModuleTitle: string;
+    learningResourceTitle: string;
+    estimatedHours: number;
+  }[];
+  categories: string[];
+  domains: string[];
+}
+
+export interface ConnectFitSimulation {
+  fitScore: number;
+  timingVerdict: CareerTimingStatus;
+  extractedSkills: string[];
+  matchedSkills: { name: string; demonstratedPct: number; learningPct: number; evidence: string }[];
+  missingSkills: ConnectMissingSkill[];
+  eligibilityGaps: string[];
+  projectRelevance: {
+    projectId: string;
+    projectName: string;
+    readiness: number;
+    matchedSkills: string[];
+    relevanceLabel: string;
+  }[];
+  prepRecommendations: string[];
+  disclaimer: string;
+}
+
+export interface ConnectAnalyticsData {
+  metrics: {
+    companiesDiscovered: number;
+    relevantCompanyMatches: number;
+    savedCompanies: number;
+    verifiedOpportunitiesFound: number;
+    outreachDraftsGenerated: number;
+    messagesSent: number;
+    repliesReceived: number;
+    successfulConnections: number;
+    interviews: number;
+    followUpsPending: number;
+    responseRate: number;
+  };
+  weeklyProgress: { label: string; sent: number; replies: number; draftsCreated: number }[];
+  applicationFunnel: { status: OpportunityTrackerStatus; count: number }[];
+  recentActivities: { id: string; activityType: string; summary: string; createdAt: string }[];
 }

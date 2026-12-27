@@ -8,7 +8,6 @@ import {
   SkillMetric,
 } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
-import { FeatureVisualMotion } from '../ui/FeatureVisualMotion';
 import { ModuleSkeleton, StateBanner, SubNavTabs } from '../ui/Primitives';
 
 interface CareerPassportDashboardProps {
@@ -142,35 +141,43 @@ export const CareerPassportDashboard: React.FC<CareerPassportDashboardProps> = (
       {activeTab === 'dossier' && (
         <div className="m-surface rounded-3xl overflow-hidden">
           <div className="grid grid-cols-1 lg:grid-cols-12">
-            <FeatureVisualMotion
-              kind="passport"
-              imageSrc="/images/passport-crest.jpg"
-              imageAlt="Minimalist embossed ivory portfolio dossier with bronze medallion seal"
-              priority
-              className="lg:col-span-4 min-h-[260px]"
-            >
-              <div className="absolute inset-0 bg-gradient-to-t from-[#171B18]/90 via-[#171B18]/58 to-[#171B18]/42 p-6 flex flex-col justify-between text-[#F5F3EE]">
+            <div className="lg:col-span-4 min-h-[260px] bg-gradient-to-b from-[#1A1C1E] via-[#222426] to-[#17191B] flex flex-col justify-between overflow-hidden">
+              <div className="px-5 pt-5 pb-2">
                 <MeridianLogo size="sm" variant="dark" />
-                <div className="space-y-2">
-                  <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#F5F3EE]/60 bg-[#202421] flex items-center justify-center">
-                    {profile?.avatarUrl ? (
-                      <img
-                        src={profile.avatarUrl}
-                        alt={fullName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <User className="w-7 h-7 text-[#F5F3EE]" />
-                    )}
+              </div>
+
+              <div className="flex-1 flex items-center justify-center px-3 py-1">
+                <img
+                  src="/images/career-passport-hero.jpg"
+                  alt="MeridiAN Skill Passport — students collaborating with digital Skill Passport and verified credentials"
+                  loading="eager"
+                  className="w-full h-auto max-h-[250px] object-contain block"
+                />
+              </div>
+
+              <div className="px-5 py-4 bg-gradient-to-t from-[#141618]/95 via-[#141618]/75 to-transparent flex items-center gap-3.5 text-[#F5F3EE]">
+                <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#D6B87C]/60 bg-[#202421] shrink-0 flex items-center justify-center">
+                  {profile?.avatarUrl ? (
+                    <img
+                      src={profile.avatarUrl}
+                      alt={fullName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <User className="w-6 h-6 text-[#F5F3EE]" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-display text-[19px] font-semibold leading-tight truncate">
+                    {fullName}
                   </div>
-                  <div className="font-display text-[22px] font-semibold">{fullName}</div>
-                  <div className="text-[12.5px] opacity-90">
+                  <div className="text-[12px] text-[#E6DFD1]/85 truncate mt-0.5">
                     {profile?.location || 'India'} ·{' '}
                     {academic?.institutionName || 'MERIDIAN Member'}
                   </div>
                 </div>
               </div>
-            </FeatureVisualMotion>
+            </div>
 
             <div className="lg:col-span-8 p-6 sm:p-8 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">

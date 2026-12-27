@@ -3,7 +3,6 @@ import { ArrowRight, Building2, Calendar, MapPin, Plus } from 'lucide-react';
 import { meridianApi } from '../../services/api';
 import { PlacementOpportunity } from '../../types/meridian';
 import {
-  EditorialBanner,
   MetricTile,
   ModuleSkeleton,
   StateBanner,
@@ -79,25 +78,44 @@ export const PlacementHubDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fade-up">
-      <EditorialBanner
-        imageSrc="/images/workplace-hub.jpg"
-        imageAlt="Sunlit limestone technology campus atrium with olive trees"
-        visualKind="placements"
-        eyebrow="Internship & Placement Hub"
-        badge="Personal Application Tracker"
-        title="Track real internships, placement applications, and interview loops."
-        description="Log the roles you are targeting or interviewing for, advance application stages, and keep deadlines organized alongside your Career Roadmap."
-        actions={
-          <button
-            type="button"
-            onClick={() => setActiveTab('add')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Track Application
-          </button>
-        }
-      />
+      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
+                Internship &amp; Placement Hub
+              </span>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
+                Personal Application Tracker
+              </span>
+            </div>
+            <h2 className="font-display text-[24px] sm:text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+              Track real internships, placement applications, and interview loops.
+            </h2>
+            <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)] max-w-xl">
+              Log the roles you are targeting or interviewing for, advance application stages, and keep deadlines organized alongside your Career Roadmap.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab('add')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Track Application
+            </button>
+          </div>
+        </div>
+        <div className="lg:col-span-5 min-h-[210px] lg:min-h-[250px] bg-[var(--bg-surface-muted)] flex items-center justify-center overflow-hidden">
+          <img
+            src="/images/placement-hub.gif"
+            alt="Animated MERIDIAN Internship and Placement Hub miniature diorama"
+            loading="eager"
+            className="w-full h-full object-contain block"
+          />
+        </div>
+      </div>
 
       {actionToast && (
         <StateBanner

@@ -1,250 +1,333 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Send, Users } from 'lucide-react';
-import { meridianApi } from '../../services/api';
-import { ConnectProfile } from '../../types/meridian';
 import {
-  EditorialBanner,
-  MetricTile,
-  ModuleSkeleton,
-  StateBanner,
-  SubNavTabs,
-} from '../ui/Primitives';
+  BarChart3,
+  Briefcase,
+  Building2,
+  ClipboardList,
+  Clock,
+  Compass,
+  LayoutGrid,
+  Radar,
+  Rocket,
+  Send,
+  Users,
+} from 'lucide-react';
+import { meridianApi } from '../../services/api';
+import {
+  ConnectCompany,
+  ConnectOpportunity,
+  ConnectOverviewData,
+  ConnectProfile,
+  ConnectTabId,
+  ModuleId,
+} from '../../types/meridian';
+import { ModuleSkeleton, StateBanner } from '../ui/Primitives';
+import { ConnectOverviewTab } from '../connect/ConnectOverviewTab';
+import { CompanyDiscoveryTab } from '../connect/CompanyDiscoveryTab';
+import { MatchRadarTab } from '../connect/MatchRadarTab';
+import { StartupRadarTab } from '../connect/StartupRadarTab';
+import { HiringOpportunitiesTab } from '../connect/HiringOpportunitiesTab';
+import { OutreachStudioTab } from '../connect/OutreachStudioTab';
+import { PeopleRecruitersTab } from '../connect/PeopleRecruitersTab';
+import { OpportunityTrackerTab } from '../connect/OpportunityTrackerTab';
+import { FollowUpIntelligenceTab } from '../connect/FollowUpIntelligenceTab';
+import { NetworkingAnalyticsTab } from '../connect/NetworkingAnalyticsTab';
+import { CompanyDetailModal } from '../connect/CompanyDetailModal';
 
-export const MeridianConnectDashboard: React.FC = () => {
+interface MeridianConnectDashboardProps {
+  onSelectModule?: (module: ModuleId, roleId?: string) => void;
+}
+
+const CONNECT_TABS: {
+  id: ConnectTabId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutGrid },
+  { id: 'discover', label: 'Discover Companies', icon: Building2 },
+  { id: 'radar', label: 'My Match Radar', icon: Radar },
+  { id: 'startups', label: 'Startup Radar', icon: Rocket },
+  { id: 'opportunities', label: 'Hiring Opportunities', icon: Briefcase },
+  { id: 'outreach', label: 'AI Outreach Studio', icon: Send },
+  { id: 'people', label: 'People & Recruiters', icon: Users },
+  { id: 'tracker', label: 'Opportunity Tracker', icon: ClipboardList },
+  { id: 'followups', label: 'Follow-up Intelligence', icon: Clock },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+];
+
+export const MeridianConnectDashboard: React.FC<MeridianConnectDashboardProps> = ({
+  onSelectModule,
+}) => {
   const [loading, setLoading] = useState(true);
-  const [profiles, setProfiles] = useState<ConnectProfile[]>([]);
-  const [selectedId, setSelectedId] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'contacts' | 'add'>('contacts');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState('');
-  const [company, setCompany] = useState('');
-  const [sharedContext, setSharedContext] = useState('');
-  const [draftNote, setDraftNote] = useState('');
-  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState<ConnectTabId>('overview');
+  const [overview, setOverview] = useState<ConnectOverviewData | null>(null);
+  const [detailCompanyId, setDetailCompanyId] = useState<string | null>(null);
 
-  const loadConnections = async () => {
+  const [outreachContext, setOutreachContext] = useState<{
+    company?: ConnectCompany | null;
+    opportunity?: ConnectOpportunity | null;
+    contact?: ConnectProfile | null;
+    override?: {
+      recipientName?: string;
+      recipientRole?: string;
+      mode?: 'recruiter' | 'founder' | 'mentor';
+    } | null;
+  }>({});
+
+  const loadOverview = async () => {
     try {
-      const res = await meridianApi.getConnections();
-      setProfiles(res.connections);
-      if (res.connections.length) {
-        const target =
-          res.connections.find((c) => c.id === selectedId) ?? res.connections[0];
-        setSelectedId(target.id);
-        setDraftNote(target.outreachNote || '');
-      }
+      const res = await meridianApi.getConnectOverview();
+      setOverview(res);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load MERIDIAN CONNECT.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadConnections();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void loadOverview();
   }, []);
+
+  const handleOpenOutreach = (
+    company: ConnectCompany | null,
+    opportunity: ConnectOpportunity | null = null,
+    override?: {
+      recipientName?: string;
+      recipientRole?: string;
+      mode?: 'recruiter' | 'founder' | 'mentor';
+    }
+  ) => {
+    setOutreachContext({ company, opportunity, contact: null, override: override || null });
+    setDetailCompanyId(null);
+    setActiveTab('outreach');
+  };
+
+  const handleOpenOutreachFromContact = (
+    company: ConnectCompany | null,
+    contact?: ConnectProfile | null,
+    mode?: 'recruiter' | 'founder' | 'mentor'
+  ) => {
+    setOutreachContext({
+      company,
+      opportunity: null,
+      contact: contact || null,
+      override: mode ? { mode } : null,
+    });
+    setActiveTab('outreach');
+  };
+
+  const handleTrackCompany = async (company: ConnectCompany, opp?: ConnectOpportunity | null) => {
+    await meridianApi.createConnectApplication({
+      companyId: company.id,
+      opportunityId: opp?.id || null,
+      companyName: company.name,
+      roleTitle: opp?.title || overview?.profile.primaryRoadmap?.targetRole || 'Engineering Opportunity',
+      opportunityType: opp?.roleType || 'internship',
+      sourceType:
+        opp?.verificationStatus === 'verified_active'
+          ? 'verified_opening'
+          : company.hiringSignalStatus === 'speculative_outreach'
+            ? 'speculative_outreach'
+            : 'careers_portal',
+      sourceUrl: opp?.sourceUrl || company.careersUrl || company.websiteUrl,
+      lastVerifiedAt: opp?.lastVerifiedAt || company.lastVerifiedAt,
+      status: opp ? 'Opportunity Found' : 'Shortlisted',
+    });
+    await loadOverview();
+  };
+
+  const handleTrackOpportunity = async (opp: ConnectOpportunity) => {
+    await meridianApi.createConnectApplication({
+      companyId: opp.companyId,
+      opportunityId: opp.id,
+      companyName: opp.companyName,
+      roleTitle: opp.title,
+      opportunityType: opp.roleType,
+      sourceType:
+        opp.verificationStatus === 'verified_active'
+          ? 'verified_opening'
+          : opp.verificationStatus === 'careers_link_only'
+            ? 'careers_portal'
+            : 'speculative_outreach',
+      sourceUrl: opp.sourceUrl,
+      lastVerifiedAt: opp.lastVerifiedAt,
+      status: opp.verificationStatus === 'verified_active' ? 'Opportunity Found' : 'Discovered',
+    });
+    await loadOverview();
+  };
 
   if (loading) return <ModuleSkeleton />;
 
-  const selected = profiles.find((p) => p.id === selectedId) ?? profiles[0] ?? null;
-
-  const handleAddConnection = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !role.trim() || !company.trim()) return;
-    await meridianApi.createConnection({
-      name: name.trim(),
-      role: role.trim(),
-      company: company.trim(),
-      sharedContext: sharedContext.trim(),
-      outreachNote: `Hi ${name.trim().split(' ')[0]}, I'm exploring ${role.trim()} and would appreciate connecting on your work at ${company.trim()}.`,
-    });
-    setName('');
-    setRole('');
-    setCompany('');
-    setSharedContext('');
-    setNotice('Mentor / peer contact saved.');
-    setActiveTab('contacts');
-    await loadConnections();
-  };
-
-  const handleSaveOutreach = async (status: ConnectProfile['status']) => {
-    if (!selected) return;
-    await meridianApi.updateConnection(selected.id, { status, outreachNote: draftNote });
-    setNotice(`Outreach note marked as "${status}".`);
-    await loadConnections();
-  };
-
   return (
     <div className="space-y-6 animate-fade-up">
-      <EditorialBanner
-        imageSrc="/images/connect-network.jpg"
-        imageAlt="Two engineers conversing over architectural sketches in a sunlit courtyard"
-        visualKind="connect"
-        eyebrow="MERIDIAN CONNECT"
-        badge="Intentional Outreach"
-        title="Organize your real alumni, mentor, and engineering outreach."
-        description="Track real mentors, seniors, and hiring contacts you connect with—draft thoughtful context-first notes and log conversation follow-ups."
-        actions={
-          <button
-            type="button"
-            onClick={() => setActiveTab('add')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Add Contact
-          </button>
-        }
-      />
+      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
+                MERIDIAN CONNECT
+              </span>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
+                AI Career Opportunity Intelligence
+              </span>
+            </div>
+            <h2 className="font-display text-[24px] sm:text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+              Connect your verified MERIDIAN progress with the right companies, startups, and people.
+            </h2>
+            <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] max-w-xl">
+              Discover organizations matched to your demonstrated skills and projects, inspect transparent skill-gap bridges, and craft grounded outreach without fabricated openings or automatic emails.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('radar')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
+            >
+              <Radar className="w-4 h-4" />
+              My Match Radar
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('outreach')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] cursor-pointer"
+            >
+              <Send className="w-4 h-4" />
+              AI Outreach Studio
+            </button>
+            {onSelectModule && (
+              <button
+                type="button"
+                onClick={() => onSelectModule('roadmap')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-medium text-[var(--accent-olive-strong)] bg-[var(--accent-olive-soft)] cursor-pointer"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                Career Roadmap
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="lg:col-span-5 min-h-[200px] lg:min-h-[240px] bg-[var(--bg-surface-muted)] flex items-center justify-center overflow-hidden">
+          <img
+            src="/images/meridian-connect-hero.jpg"
+            alt="MERIDIAN Connect — career opportunity intelligence across companies, startups, mentors, and recruiters"
+            loading="eager"
+            className="w-full h-full object-contain block"
+          />
+        </div>
+      </div>
 
-      {notice && (
+      {error && (
         <StateBanner
-          type="success"
-          title="Connection Saved"
-          message={notice}
-          actionLabel="Dismiss"
-          onAction={() => setNotice('')}
+          type="error"
+          title="Connection Error"
+          message={error}
+          actionLabel="Retry"
+          onAction={() => void loadOverview()}
         />
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <MetricTile label="Saved Contacts" value={profiles.length} />
-        <MetricTile
-          label="Sent / Active"
-          value={
-            profiles.filter((p) => p.status === 'Sent' || p.status === 'In Conversation')
-              .length
-          }
-          tone="olive"
-        />
-        <MetricTile
-          label="Drafts Ready"
-          value={profiles.filter((p) => p.status === 'Draft Ready').length}
-        />
-      </div>
-
-      <SubNavTabs
-        tabs={[
-          { id: 'contacts', label: 'Outreach Workspace', count: profiles.length },
-          { id: 'add', label: 'Add Contact' },
-        ]}
-        activeTab={activeTab}
-        onChange={(id) => setActiveTab(id as typeof activeTab)}
-      />
-
-      {activeTab === 'add' ? (
-        <form onSubmit={handleAddConnection} className="m-surface rounded-3xl p-6 max-w-xl space-y-4">
-          <h3 className="font-display text-[17px] font-semibold">Add Mentor or Professional Contact</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Contact Name *"
-              className="px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-            />
-            <input
-              type="text"
-              required
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              placeholder="Role / Title *"
-              className="px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-            />
-            <input
-              type="text"
-              required
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              placeholder="Company / Lab *"
-              className="px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-            />
-            <input
-              type="text"
-              value={sharedContext}
-              onChange={(e) => setSharedContext(e.target.value)}
-              placeholder="Shared context (e.g. SRM Alumni)"
-              className="px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
-          >
-            Save Contact
-          </button>
-        </form>
-      ) : profiles.length === 0 ? (
-        <StateBanner
-          type="empty"
-          title="No outreach contacts added yet"
-          message="Add real alumni, mentors, or engineers you want to reach out to and keep your outreach notes organized here."
-          actionLabel="Add First Contact"
-          onAction={() => setActiveTab('add')}
-        />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-3">
-            {profiles.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  setSelectedId(p.id);
-                  setDraftNote(p.outreachNote || '');
-                }}
-                className={`w-full text-left m-surface rounded-2xl p-4 space-y-1 cursor-pointer ${
-                  selected?.id === p.id ? 'border-[var(--accent-olive)]' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-[15.5px] font-semibold">{p.name}</span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-surface-muted)]">
-                    {p.status}
-                  </span>
-                </div>
-                <div className="text-[12.5px] text-[var(--text-secondary)]">
-                  {p.role} · {p.company}
-                </div>
-                {p.sharedContext && (
-                  <div className="text-[11.5px] text-[var(--text-muted)]">{p.sharedContext}</div>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {selected && (
-            <div className="lg:col-span-7 m-surface rounded-3xl p-6 space-y-4">
-              <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--accent-olive-strong)]">
-                <Users className="w-4 h-4" />
-                <span>
-                  {selected.name} · {selected.company}
+      <nav
+        aria-label="MERIDIAN CONNECT Modules"
+        className="m-surface rounded-2xl p-1.5 flex flex-wrap items-center gap-1"
+      >
+        {CONNECT_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-all cursor-pointer ${
+                active
+                  ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)] shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+              {tab.id === 'followups' && overview && overview.stats.pendingFollowUps > 0 && (
+                <span className="text-[10.5px] px-1.5 py-0.2 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning)] tabular-nums">
+                  {overview.stats.pendingFollowUps}
                 </span>
-              </div>
-              <textarea
-                rows={5}
-                value={draftNote}
-                onChange={(e) => setDraftNote(e.target.value)}
-                className="w-full p-4 rounded-2xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleSaveOutreach('Sent')}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Mark as Sent
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveOutreach('In Conversation')}
-                  className="px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] cursor-pointer"
-                >
-                  Mark In Conversation
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {activeTab === 'overview' && overview && (
+        <ConnectOverviewTab
+          data={overview}
+          onSelectTab={setActiveTab}
+          onOpenCompany={(id) => setDetailCompanyId(id)}
+          onOpenOutreach={(c, o) => handleOpenOutreach(c, o || null)}
+          onNavigateModule={onSelectModule}
+        />
+      )}
+
+      {activeTab === 'discover' && (
+        <CompanyDiscoveryTab
+          onOpenCompany={(id) => setDetailCompanyId(id)}
+          onOpenOutreach={(c, o) => handleOpenOutreach(c, o || null)}
+        />
+      )}
+
+      {activeTab === 'radar' && (
+        <MatchRadarTab
+          onOpenCompany={(id) => setDetailCompanyId(id)}
+          onOpenOutreach={(c, o) => handleOpenOutreach(c, o || null)}
+          onNavigateModule={onSelectModule}
+        />
+      )}
+
+      {activeTab === 'startups' && (
+        <StartupRadarTab
+          onOpenCompany={(id) => setDetailCompanyId(id)}
+          onOpenOutreach={(c, o, ov) => handleOpenOutreach(c, o || null, ov)}
+        />
+      )}
+
+      {activeTab === 'opportunities' && (
+        <HiringOpportunitiesTab
+          onOpenCompany={(id) => setDetailCompanyId(id)}
+          onOpenOutreach={(c, o) => handleOpenOutreach(c, o)}
+          onTrackOpportunity={handleTrackOpportunity}
+        />
+      )}
+
+      {activeTab === 'outreach' && (
+        <OutreachStudioTab
+          initialCompany={outreachContext.company}
+          initialOpportunity={outreachContext.opportunity}
+          initialContact={outreachContext.contact}
+          initialOverride={outreachContext.override}
+        />
+      )}
+
+      {activeTab === 'people' && (
+        <PeopleRecruitersTab onOpenOutreach={handleOpenOutreachFromContact} />
+      )}
+
+      {activeTab === 'tracker' && <OpportunityTrackerTab />}
+
+      {activeTab === 'followups' && <FollowUpIntelligenceTab />}
+
+      {activeTab === 'analytics' && <NetworkingAnalyticsTab />}
+
+      {detailCompanyId && (
+        <CompanyDetailModal
+          companyId={detailCompanyId}
+          onClose={() => setDetailCompanyId(null)}
+          onNavigateModule={onSelectModule}
+          onOpenOutreach={(c, o) => handleOpenOutreach(c, o || null)}
+          onTrackApplication={handleTrackCompany}
+          onStatusChanged={loadOverview}
+        />
       )}
     </div>
   );

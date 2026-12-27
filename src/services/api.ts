@@ -10,10 +10,30 @@ import {
   CodeEvaluationResponse,
   CodingProblemDetail,
   CodingProblemSummary,
+  ConnectAnalyticsData,
+  ConnectApplication,
+  ConnectCompany,
+  ConnectCompanyListItem,
+  ConnectCompanyMatch,
+  ConnectFitSimulation,
+  ConnectFollowUp,
+  ConnectOpportunity,
+  ConnectOutreachDraft,
+  ConnectOutreachHistoryItem,
+  ConnectOverviewData,
   ConnectProfile,
+  ConnectUserCareerProfile,
   DeveloperWorkspaceData,
   DomainCoverageEntry,
   EngineeringProject,
+  HandwrittenNoteData,
+  IndustryCatalogDomain,
+  IndustryCatalogRoleSummary,
+  IndustryCoverageReport,
+  IndustryJobRoleProfile,
+  IndustryResourceBundle,
+  IndustryRoleProgression,
+  AIGeneratedStudyContent,
   InterviewSession,
   LanguageRuntimeInfo,
   LearningResource,
@@ -472,8 +492,427 @@ export const meridianApi = {
     }),
 
   getConnections: () => request<{ connections: ConnectProfile[] }>('/api/connect'),
-  createConnection: (payload: { name: string; role: string; company: string; sharedContext?: string; outreachNote?: string }) =>
-    request<{ id: string }>('/api/connect', { method: 'POST', body: JSON.stringify(payload) }),
-  updateConnection: (id: string, payload: { status?: string; outreachNote?: string }) =>
-    request<{ ok: boolean }>(`/api/connect/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  createConnection: (payload: {
+    name: string;
+    role: string;
+    company: string;
+    companyId?: string;
+    contactType?: ConnectProfile['contactType'];
+    sharedContext?: string;
+    outreachNote?: string;
+    linkedinUrl?: string;
+    publicProfileUrl?: string;
+    verifiedEmail?: string;
+    emailVerifiedByUser?: boolean;
+    sourceAttribution?: string;
+  }) => request<{ id: string }>('/api/connect', { method: 'POST', body: JSON.stringify(payload) }),
+  updateConnection: (
+    id: string,
+    payload: {
+      status?: string;
+      outreachNote?: string;
+      linkedinUrl?: string;
+      publicProfileUrl?: string;
+      verifiedEmail?: string;
+      emailVerifiedByUser?: boolean;
+      contactType?: string;
+    }
+  ) => request<{ ok: boolean }>(`/api/connect/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteConnection: (id: string) => request<{ deleted: boolean }>(`/api/connect/${id}`, { method: 'DELETE' }),
+
+  // MERIDIAN CONNECT Intelligence Platform APIs
+  getConnectOverview: () => request<ConnectOverviewData>('/api/connect/overview'),
+  getConnectProfile: () => request<{ profile: ConnectUserCareerProfile }>('/api/connect/profile'),
+  updateConnectPreferences: (payload: {
+    preferredWorkModes: string[];
+    preferredLocations: string[];
+    preferredCompanyCategories: string[];
+    targetRoleTypes: string[];
+  }) =>
+    request<{ ok: boolean; profile: ConnectUserCareerProfile }>('/api/connect/profile/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  discoverCompanies: (filters?: {
+    q?: string;
+    domain?: string;
+    category?: string;
+    size?: string;
+    fundingStage?: string;
+    country?: string;
+    workMode?: string;
+    roleType?: string;
+    skill?: string;
+    hiringStatus?: string;
+    sort?: string;
+  }) => {
+    const params = new URLSearchParams();
+    Object.entries(filters || {}).forEach(([k, v]) => {
+      if (v) params.set(k, v);
+    });
+    return request<{
+      companies: ConnectCompanyListItem[];
+      filters: { categories: string[]; domains: string[] };
+      userDomains: string[];
+    }>(`/api/connect/companies?${params.toString()}`);
+  },
+
+  getCompanyDetail: (companyId: string) =>
+    request<{
+      company: ConnectCompany;
+      match: ConnectCompanyMatch;
+      sources: { id: string; sourceName: string; sourceType: string; sourceUrl: string; lastVerifiedAt: string; status: string }[];
+      opportunities: ConnectOpportunity[];
+      contacts: ConnectProfile[];
+      profile: ConnectUserCareerProfile;
+    }>(`/api/connect/companies/${encodeURIComponent(companyId)}`),
+
+  updateCompanyMatchStatus: (companyId: string, status: 'matched' | 'saved' | 'shortlisted' | 'dismissed') =>
+    request<{ ok: boolean; status: string }>(`/api/connect/companies/${encodeURIComponent(companyId)}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+
+  getMatchRadar: () =>
+    request<{
+      profile: ConnectUserCareerProfile;
+      buckets: {
+        bestMatched: ConnectCompanyListItem[];
+        recentlyDiscovered: ConnectCompanyListItem[];
+        verifiedOpenings: ConnectCompanyListItem[];
+        meetsEligibility: ConnectCompanyListItem[];
+        hasSkillGaps: ConnectCompanyListItem[];
+        internshipTargets: ConnectCompanyListItem[];
+        collaborationTargets: ConnectCompanyListItem[];
+        savedOrShortlisted: ConnectCompanyListItem[];
+      };
+      projectMatches: {
+        project: ConnectUserCareerProfile['projects'][number];
+        matchedCompanies: {
+          companyId: string;
+          companyName: string;
+          category: string;
+          compatibilityScore: number;
+          matchedTech: string[];
+          reason: string;
+        }[];
+      }[];
+    }>('/api/connect/radar'),
+
+  getStartupRadar: () =>
+    request<{
+      startups: (ConnectCompanyListItem & {
+        classification: 'verified_active_vacancy' | 'startup_with_careers_page' | 'speculative_outreach_candidate';
+        hasVerifiedVacancy: boolean;
+        opportunities: { company_id: string; title: string; source_url: string; verification_status: string }[];
+      })[];
+      totalCount: number;
+    }>('/api/connect/startups'),
+
+  getConnectOpportunities: () =>
+    request<{ opportunities: ConnectOpportunity[]; profile: ConnectUserCareerProfile }>('/api/connect/opportunities'),
+
+  syncPublicOpportunities: (query = '') =>
+    request<{
+      syncedCount: number;
+      syncedItems: { id: string; company: string; title: string; source: string }[];
+      errors: string[];
+      status: 'synced' | 'unavailable';
+      syncedAt: string;
+    }>('/api/connect/opportunities/sync', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    }),
+
+  createConnectOpportunity: (payload: {
+    companyId?: string;
+    companyName: string;
+    title: string;
+    roleType?: string;
+    engineeringDomain?: string;
+    workMode?: string;
+    location?: string;
+    experienceLevel?: string;
+    requiredSkills?: string[] | string;
+    description?: string;
+    sourceName?: string;
+    sourceUrl: string;
+  }) =>
+    request<{ id: string }>('/api/connect/opportunities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  simulateCompanyFit: (payload: { jobDescription?: string; companyId?: string; opportunityId?: string }) =>
+    request<{ simulation: ConnectFitSimulation; profile: ConnectUserCareerProfile }>('/api/connect/fit-simulator', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getConnectOutreach: () =>
+    request<{ drafts: ConnectOutreachDraft[]; history: ConnectOutreachHistoryItem[] }>('/api/connect/outreach'),
+
+  generateOutreachDraft: (payload: {
+    companyId?: string;
+    companyName?: string;
+    opportunityId?: string;
+    contactId?: string;
+    recipientName?: string;
+    recipientRole?: string;
+    mode: 'recruiter' | 'founder' | 'mentor';
+    goalType: string;
+    channel: string;
+    tone: 'professional' | 'friendly' | 'concise';
+    customContext?: string;
+  }) =>
+    request<{
+      generated: {
+        generatorMode: string;
+        subjectLines: string[];
+        bodyText: string;
+        linkedinShortNote: string;
+        aiReasoning: string[];
+        evidenceUsed: { type: string; label: string; detail: string }[];
+      };
+      profile: ConnectUserCareerProfile;
+    }>('/api/connect/outreach/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  saveOutreachDraft: (payload: {
+    companyId?: string | null;
+    opportunityId?: string | null;
+    contactId?: string | null;
+    outreachMode: string;
+    goalType: string;
+    channel: string;
+    tone: string;
+    subjectLine: string;
+    bodyText: string;
+    recipientName: string;
+    recipientRole?: string;
+    recipientEmail?: string;
+    recipientVerified: boolean;
+    aiReasoning: string[];
+    evidenceUsed: { type: string; label: string; detail: string }[];
+  }) =>
+    request<{ id: string }>('/api/connect/outreach/drafts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateOutreachDraft: (
+    id: string,
+    payload: {
+      subjectLine?: string;
+      bodyText?: string;
+      recipientName?: string;
+      recipientRole?: string;
+      recipientEmail?: string;
+      recipientVerified?: boolean;
+      status?: 'draft' | 'approved' | 'sent_confirmed';
+    }
+  ) =>
+    request<{ ok: boolean }>(`/api/connect/outreach/drafts/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  confirmOutreachSent: (payload: {
+    draftId?: string | null;
+    companyId?: string | null;
+    companyName?: string;
+    contactId?: string | null;
+    channel: string;
+    recipientName: string;
+    recipientEmail?: string;
+    subjectLine?: string;
+    bodyText: string;
+    deliveryNote?: string;
+    userApprovedSend: boolean;
+    recipientVerified: boolean;
+  }) =>
+    request<{ id: string }>('/api/connect/outreach/confirm-sent', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateOutreachHistory: (
+    id: string,
+    payload: { responseStatus: ConnectOutreachHistoryItem['responseStatus']; responseSummary?: string }
+  ) =>
+    request<{ ok: boolean }>(`/api/connect/outreach/history/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getConnectApplications: () =>
+    request<{ applications: ConnectApplication[] }>('/api/connect/applications'),
+
+  createConnectApplication: (payload: {
+    companyId?: string | null;
+    opportunityId?: string | null;
+    companyName: string;
+    roleTitle: string;
+    opportunityType?: string;
+    sourceType?: ConnectApplication['sourceType'];
+    sourceUrl?: string;
+    lastVerifiedAt?: string;
+    status?: ConnectApplication['status'];
+    appliedDate?: string;
+    jobDescription?: string;
+    notes?: string;
+    responseNotes?: string;
+    interviewStage?: string;
+  }) =>
+    request<{ id: string }>('/api/connect/applications', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateConnectApplication: (
+    id: string,
+    payload: Partial<
+      Pick<
+        ConnectApplication,
+        'status' | 'appliedDate' | 'notes' | 'responseNotes' | 'interviewStage' | 'jobDescription'
+      >
+    >
+  ) =>
+    request<{ ok: boolean }>(`/api/connect/applications/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getConnectFollowUps: () =>
+    request<{ followUps: ConnectFollowUp[]; pendingApplicationCount: number }>('/api/connect/follow-ups'),
+
+  updateConnectFollowUp: (
+    id: string,
+    payload: { status?: ConnectFollowUp['status']; scheduledDate?: string; suggestedDraft?: string }
+  ) =>
+    request<{ ok: boolean }>(`/api/connect/follow-ups/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getConnectAnalytics: () => request<ConnectAnalyticsData>('/api/connect/analytics'),
+
+  // Industry-Driven Engineering Career Roadmap APIs
+  getIndustryCatalog: () =>
+    request<{
+      domains: IndustryCatalogDomain[];
+      benchmarkRoles: IndustryCatalogRoleSummary[];
+      coverageReport: IndustryCoverageReport;
+    }>('/api/roadmap/industry/catalog'),
+
+  getIndustryRoleProfile: (roleId: string, topic = '') =>
+    request<{
+      roleProfile: IndustryJobRoleProfile;
+      resources: IndustryResourceBundle;
+      progression: IndustryRoleProgression | null;
+    }>(`/api/roadmap/industry/role/${encodeURIComponent(roleId)}?topic=${encodeURIComponent(topic)}`),
+
+  getHandwrittenNotes: (roleId: string, topicId: string) =>
+    request<{ notes: HandwrittenNoteData }>(
+      `/api/roadmap/industry/notes?roleId=${encodeURIComponent(roleId)}&topicId=${encodeURIComponent(topicId)}`
+    ),
+
+  generateAIStudyContent: (payload: {
+    mode: 'deep_dive_note' | 'custom_numerical' | 'interview_drill' | 'tool_exercise';
+    roleId: string;
+    topicTitle: string;
+    customPrompt?: string;
+    toolName?: string;
+  }) =>
+    request<{ generated: AIGeneratedStudyContent }>('/api/roadmap/ai-generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getIndustryResources: (roleId: string, topic = '') =>
+    request<IndustryResourceBundle>(
+      `/api/roadmap/resources?roleId=${encodeURIComponent(roleId)}&topic=${encodeURIComponent(topic)}`
+    ),
+
+  verifyYouTubeResource: (videoUrl: string) =>
+    request<{
+      verified: boolean;
+      status: 'verified' | 'unverified';
+      title?: string;
+      authorName?: string;
+      thumbnailUrl?: string;
+      verificationSource?: string;
+      reason?: string;
+    }>('/api/roadmap/resources/verify', {
+      method: 'POST',
+      body: JSON.stringify({ videoUrl }),
+    }),
+
+  updateTopicProgression: (payload: {
+    roleId: string;
+    topicId: string;
+    action: 'mark_notes_read' | 'toggle_exercise' | 'submit_quiz' | 'complete_revision';
+    exerciseIndex?: number;
+    answers?: Record<string, number>;
+  }) =>
+    request<{
+      quizFeedback: {
+        score: number;
+        correct: number;
+        total: number;
+        passed: boolean;
+        details: { questionId: string; isCorrect: boolean; correctIndex: number; explanation: string }[];
+      } | null;
+      progression: IndustryRoleProgression;
+    }>('/api/roadmap/progression/topic', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateToolProgression: (payload: {
+    roleId: string;
+    toolName: string;
+    action: 'toggle_exercise' | 'toggle_project';
+    exerciseIndex?: number;
+  }) =>
+    request<{ progression: IndustryRoleProgression }>('/api/roadmap/progression/tool', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateIndustryProjectProgression: (payload: {
+    roleId: string;
+    projectId: string;
+    action: 'toggle_step' | 'toggle_deliverable' | 'save_notes' | 'sync_to_project_lab';
+    index?: number;
+    reflectionNotes?: string;
+  }) =>
+    request<{ linkedUserProjectId?: string | null; progression: IndustryRoleProgression }>(
+      '/api/roadmap/progression/project',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  updatePlacementProgression: (payload: {
+    roleId: string;
+    action:
+      | 'toggle_question'
+      | 'save_case_study'
+      | 'toggle_tool_assessment'
+      | 'toggle_resume_keyword'
+      | 'save_pitch';
+    index?: number;
+    completed?: boolean;
+    notes?: string;
+    keyword?: string;
+  }) =>
+    request<{ progression: IndustryRoleProgression }>('/api/roadmap/progression/placement', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

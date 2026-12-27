@@ -3,7 +3,6 @@ import { Mic, MicOff, Send } from 'lucide-react';
 import { meridianApi } from '../../services/api';
 import { InterviewSession } from '../../types/meridian';
 import {
-  EditorialBanner,
   MetricTile,
   ModuleSkeleton,
   ProgressBar,
@@ -73,32 +72,51 @@ export const AIInterviewStudioDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fade-up">
-      <EditorialBanner
-        imageSrc="/images/interview-studio.jpg"
-        imageAlt="Modern oak-paneled executive interview studio in natural window light"
-        visualKind="interview"
-        eyebrow="AI Interview Studio"
-        badge="Executive Environment"
-        title="Calm, structured mock interviews calibrated to real engineering rubrics."
-        description="Practice system architecture defenses, leadership narratives, and live trade-off reasoning. All scores and transcripts reflect only your actual completed sessions."
-        actions={
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('studio');
-              setMicActive((m) => !m);
-            }}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium cursor-pointer transition-colors ${
-              micActive
-                ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
-                : 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
-            }`}
-          >
-            {micActive ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
-            {micActive ? 'Studio Mic Ready' : 'Activate Studio Mic'}
-          </button>
-        }
-      />
+      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
+                AI Interview Studio
+              </span>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
+                Executive Environment
+              </span>
+            </div>
+            <h2 className="font-display text-[24px] sm:text-[28px] font-semibold leading-tight text-[var(--text-primary)]">
+              Calm, structured mock interviews calibrated to real engineering rubrics.
+            </h2>
+            <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)] max-w-xl">
+              Practice system architecture defenses, leadership narratives, and live trade-off reasoning. All scores and transcripts reflect only your actual completed sessions.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('studio');
+                setMicActive((m) => !m);
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium cursor-pointer transition-colors ${
+                micActive
+                  ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+                  : 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+              }`}
+            >
+              {micActive ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+              {micActive ? 'Studio Mic Ready' : 'Activate Studio Mic'}
+            </button>
+          </div>
+        </div>
+        <div className="lg:col-span-5 min-h-[210px] lg:min-h-[250px] bg-[var(--bg-surface-muted)] flex items-center justify-center overflow-hidden">
+          <img
+            src="/images/ai-interview-studio.gif"
+            alt="Animated MERIDIAN AI Interview Studio session"
+            loading="eager"
+            className="w-full h-full object-contain block"
+          />
+        </div>
+      </div>
 
       {error && <StateBanner type="error" title="Evaluation Notice" message={error} />}
       {successMsg && <StateBanner type="success" title="Session Saved" message={successMsg} />}

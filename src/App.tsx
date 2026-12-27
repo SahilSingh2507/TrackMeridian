@@ -71,6 +71,7 @@ export const App: React.FC = () => {
 
   const [editingProfile, setEditingProfile] = useState<boolean>(false);
   const [activeModule, setActiveModule] = useState<ModuleId>('home');
+  const [selectedIndustryRoleId, setSelectedIndustryRoleId] = useState<string>('');
   const [initialDevToken] = useState<string>(getInitialDevToken);
   const [authNotice, setAuthNotice] = useState<string>('');
 
@@ -205,12 +206,20 @@ export const App: React.FC = () => {
           <CareerRoadmapDashboard
             session={session}
             preloadedTaxonomy={preloadedTaxonomy}
+            selectedRoleId={selectedIndustryRoleId}
+            onSelectRoleId={setSelectedIndustryRoleId}
           />
         );
       case 'skills':
         return <SkillIntelligenceDashboard />;
       case 'learning':
-        return <LearningHubDashboard />;
+        return (
+          <LearningHubDashboard
+            session={session}
+            selectedRoleId={selectedIndustryRoleId}
+            onSelectRoleId={setSelectedIndustryRoleId}
+          />
+        );
       case 'practice':
         return <PracticeArenaDashboard />;
       case 'interview':
@@ -227,7 +236,14 @@ export const App: React.FC = () => {
           />
         );
       case 'connect':
-        return <MeridianConnectDashboard />;
+        return (
+          <MeridianConnectDashboard
+            onSelectModule={(mod, roleId) => {
+              if (roleId) setSelectedIndustryRoleId(roleId);
+              handleSelectModule(mod);
+            }}
+          />
+        );
       case 'developers':
         return <MeridianDevelopersDashboard session={session} />;
       default:
