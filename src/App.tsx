@@ -16,6 +16,7 @@ import { MeridianConnectDashboard } from './components/modules/MeridianConnectDa
 import { MeridianDevelopersDashboard } from './components/modules/MeridianDevelopersDashboard';
 import { ModuleSkeleton } from './components/ui/Primitives';
 import { StarryNightCanvas } from './components/ui/StarryNightCanvas';
+import { CursorAmbientOrb } from './components/ui/CursorAmbientOrb';
 import { meridianApi } from './services/api';
 import {
   CareerCategory,
@@ -267,6 +268,10 @@ export const App: React.FC = () => {
   return (
     <div className="relative min-h-screen">
       <StarryNightCanvas reducedMotion={preferences.reducedMotionOverride} />
+      <CursorAmbientOrb
+        theme={preferences.theme}
+        reducedMotion={preferences.reducedMotionOverride}
+      />
       <div className="relative z-10 min-h-screen">
         {showLaunch && (
           <LaunchSequence
