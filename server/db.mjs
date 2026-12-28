@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { CAREER_TAXONOMY_SEED, CREDIBLE_RESOURCE_LIBRARY } from './careerTaxonomy.mjs';
+import { getAllIndustryCategories } from './industryCareerCatalog.mjs';
 import { generateOpaqueToken, hashPassword, hashToken } from './security.mjs';
 import { ASSESSMENT_CATEGORIES, ASSESSMENT_DOMAINS } from './banks/categoriesAndDomains.mjs';
 import { THEORY_QUESTIONS } from './banks/theoryQuestions.mjs';
 import { APTITUDE_QUESTIONS } from './banks/aptitudeQuestions.mjs';
 import { CODING_PROBLEMS } from './banks/codingProblems.mjs';
+import { SEEDED_COMPANIES, SEEDED_OPPORTUNITY_PORTALS } from './connectCompanyCatalog.mjs';
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
 const UPLOADS_DIR = path.resolve(process.cwd(), 'server', 'uploads');
@@ -564,6 +566,320 @@ function createSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_sessions_assess_user ON assessment_sessions(user_id, started_at DESC);
     CREATE INDEX IF NOT EXISTS idx_coding_sub_user ON coding_submissions(user_id, problem_id, submitted_at DESC);
     CREATE INDEX IF NOT EXISTS idx_perf_history_user ON user_performance_history(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_topic_mastery (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id TEXT NOT NULL,
+      topic_id TEXT NOT NULL,
+      topic_title TEXT NOT NULL,
+      notes_read INTEGER NOT NULL DEFAULT 0,
+      exercises_completed_json TEXT NOT NULL DEFAULT '[]',
+      quiz_attempts INTEGER NOT NULL DEFAULT 0,
+      best_quiz_score INTEGER NOT NULL DEFAULT 0,
+      mastery_status TEXT NOT NULL DEFAULT 'not_started' CHECK(mastery_status IN ('not_started', 'in_progress', 'practiced', 'mastered')),
+      revision_count INTEGER NOT NULL DEFAULT 0,
+      next_revision_at TEXT,
+      last_studied_at TEXT NOT NULL,
+      UNIQUE(user_id, role_id, topic_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_tool_progress (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id TEXT NOT NULL,
+      tool_name TEXT NOT NULL,
+      exercises_done_json TEXT NOT NULL DEFAULT '[]',
+      project_completed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, role_id, tool_name)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_industry_project_progress (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      completed_steps_json TEXT NOT NULL DEFAULT '[]',
+      deliverables_checked_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'not_started' CHECK(status IN ('not_started', 'in_progress', 'completed')),
+      reflection_notes TEXT NOT NULL DEFAULT '',
+      linked_user_project_id TEXT,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, role_id, project_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_placement_readiness (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id TEXT NOT NULL,
+      practiced_questions_json TEXT NOT NULL DEFAULT '[]',
+      case_study_completed INTEGER NOT NULL DEFAULT 0,
+      case_study_notes TEXT NOT NULL DEFAULT '',
+      tool_assessment_completed INTEGER NOT NULL DEFAULT 0,
+      resume_keywords_checked_json TEXT NOT NULL DEFAULT '[]',
+      project_pitch_notes TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, role_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS youtube_resource_cache (
+      cache_key TEXT PRIMARY KEY,
+      payload_json TEXT NOT NULL,
+      fetched_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_topic_mastery_user ON user_topic_mastery(user_id, role_id);
+
+    -- ==================== MERIDIAN CONNECT INTELLIGENCE PLATFORM ====================
+    CREATE TABLE IF NOT EXISTS companies (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      secondary_categories_json TEXT NOT NULL DEFAULT '[]',
+      is_startup INTEGER NOT NULL DEFAULT 0,
+      founding_year INTEGER,
+      funding_stage TEXT NOT NULL DEFAULT '',
+      size_band TEXT NOT NULL DEFAULT '',
+      domains_json TEXT NOT NULL DEFAULT '[]',
+      specializations_json TEXT NOT NULL DEFAULT '[]',
+      role_types_json TEXT NOT NULL DEFAULT '[]',
+      experience_levels_json TEXT NOT NULL DEFAULT '[]',
+      required_skills_json TEXT NOT NULL DEFAULT '[]',
+      tech_stack_json TEXT NOT NULL DEFAULT '[]',
+      location TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '',
+      work_modes_json TEXT NOT NULL DEFAULT '[]',
+      website_url TEXT NOT NULL DEFAULT '',
+      careers_url TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      products_focus TEXT NOT NULL DEFAULT '',
+      hiring_signal_status TEXT NOT NULL DEFAULT 'careers_portal',
+      verification_confidence TEXT NOT NULL DEFAULT 'public_record',
+      public_leaders_json TEXT NOT NULL DEFAULT '[]',
+      last_verified_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS company_sources (
+      id TEXT PRIMARY KEY,
+      company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+      source_name TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      last_verified_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      notes TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS opportunities (
+      id TEXT PRIMARY KEY,
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+      company_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      role_type TEXT NOT NULL DEFAULT 'full_time',
+      engineering_domain TEXT NOT NULL DEFAULT '',
+      work_mode TEXT NOT NULL DEFAULT 'Hybrid',
+      location TEXT NOT NULL DEFAULT '',
+      experience_level TEXT NOT NULL DEFAULT '',
+      required_skills_json TEXT NOT NULL DEFAULT '[]',
+      eligibility_criteria_json TEXT NOT NULL DEFAULT '[]',
+      description TEXT NOT NULL DEFAULT '',
+      source_name TEXT NOT NULL DEFAULT '',
+      source_url TEXT NOT NULL DEFAULT '',
+      verification_status TEXT NOT NULL DEFAULT 'careers_link_only',
+      is_stale INTEGER NOT NULL DEFAULT 0,
+      last_verified_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_career_profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      learning_progress_pct INTEGER NOT NULL DEFAULT 0,
+      demonstrated_proficiency_pct INTEGER NOT NULL DEFAULT 0,
+      career_timing_status TEXT NOT NULL DEFAULT 'developing_skills',
+      preferred_work_modes_json TEXT NOT NULL DEFAULT '[]',
+      preferred_locations_json TEXT NOT NULL DEFAULT '[]',
+      preferred_company_categories_json TEXT NOT NULL DEFAULT '[]',
+      target_role_types_json TEXT NOT NULL DEFAULT '[]',
+      computed_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS company_matches (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+      compatibility_score INTEGER NOT NULL DEFAULT 0,
+      learning_alignment_score INTEGER NOT NULL DEFAULT 0,
+      demonstrated_fit_score INTEGER NOT NULL DEFAULT 0,
+      project_relevance_score INTEGER NOT NULL DEFAULT 0,
+      timing_status TEXT NOT NULL DEFAULT 'developing_skills',
+      status TEXT NOT NULL DEFAULT 'matched' CHECK(status IN ('matched', 'saved', 'shortlisted', 'dismissed')),
+      explanation_json TEXT NOT NULL DEFAULT '{}',
+      matched_skills_json TEXT NOT NULL DEFAULT '[]',
+      missing_skills_json TEXT NOT NULL DEFAULT '[]',
+      eligibility_gaps_json TEXT NOT NULL DEFAULT '[]',
+      recommended_modules_json TEXT NOT NULL DEFAULT '[]',
+      suggested_project_json TEXT NOT NULL DEFAULT '{}',
+      outreach_recommendation TEXT NOT NULL DEFAULT '',
+      computed_at TEXT NOT NULL,
+      UNIQUE(user_id, company_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS skill_gaps (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      company_id TEXT REFERENCES companies(id) ON DELETE CASCADE,
+      opportunity_id TEXT REFERENCES opportunities(id) ON DELETE CASCADE,
+      skill_name TEXT NOT NULL,
+      importance TEXT NOT NULL DEFAULT 'important',
+      current_evidence_pct INTEGER NOT NULL DEFAULT 0,
+      target_pct INTEGER NOT NULL DEFAULT 75,
+      roadmap_role_id TEXT NOT NULL DEFAULT '',
+      roadmap_module_title TEXT NOT NULL DEFAULT '',
+      learning_resource_id TEXT NOT NULL DEFAULT '',
+      estimated_hours INTEGER NOT NULL DEFAULT 8,
+      practical_project_tip TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS outreach_drafts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,
+      opportunity_id TEXT REFERENCES opportunities(id) ON DELETE SET NULL,
+      contact_id TEXT REFERENCES user_connections(id) ON DELETE SET NULL,
+      outreach_mode TEXT NOT NULL DEFAULT 'recruiter',
+      goal_type TEXT NOT NULL DEFAULT 'internship_inquiry',
+      channel TEXT NOT NULL DEFAULT 'cold_email',
+      tone TEXT NOT NULL DEFAULT 'professional',
+      subject_line TEXT NOT NULL DEFAULT '',
+      body_text TEXT NOT NULL DEFAULT '',
+      recipient_name TEXT NOT NULL DEFAULT '',
+      recipient_role TEXT NOT NULL DEFAULT '',
+      recipient_email TEXT NOT NULL DEFAULT '',
+      recipient_verified INTEGER NOT NULL DEFAULT 0,
+      ai_reasoning_json TEXT NOT NULL DEFAULT '[]',
+      evidence_used_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'approved', 'sent_confirmed')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS outreach_history (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      draft_id TEXT REFERENCES outreach_drafts(id) ON DELETE SET NULL,
+      company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,
+      company_name TEXT NOT NULL DEFAULT '',
+      contact_id TEXT REFERENCES user_connections(id) ON DELETE SET NULL,
+      channel TEXT NOT NULL DEFAULT 'cold_email',
+      recipient_name TEXT NOT NULL DEFAULT '',
+      recipient_email TEXT NOT NULL DEFAULT '',
+      subject_line TEXT NOT NULL DEFAULT '',
+      body_snapshot TEXT NOT NULL DEFAULT '',
+      user_confirmed_sent INTEGER NOT NULL DEFAULT 0,
+      delivery_note TEXT NOT NULL DEFAULT '',
+      response_status TEXT NOT NULL DEFAULT 'awaiting_reply' CHECK(response_status IN ('awaiting_reply', 'replied', 'interview', 'connected', 'no_response')),
+      sent_at TEXT NOT NULL,
+      replied_at TEXT,
+      response_summary TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS follow_ups (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      outreach_history_id TEXT REFERENCES outreach_history(id) ON DELETE CASCADE,
+      application_id TEXT,
+      company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,
+      contact_id TEXT REFERENCES user_connections(id) ON DELETE SET NULL,
+      recommended_date TEXT NOT NULL,
+      scheduled_date TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'draft_ready', 'completed', 'dismissed')),
+      priority TEXT NOT NULL DEFAULT 'medium',
+      context_summary TEXT NOT NULL DEFAULT '',
+      suggested_draft TEXT NOT NULL DEFAULT '',
+      next_best_action TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS connect_applications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,
+      opportunity_id TEXT REFERENCES opportunities(id) ON DELETE SET NULL,
+      company_name TEXT NOT NULL,
+      role_title TEXT NOT NULL,
+      opportunity_type TEXT NOT NULL DEFAULT 'internship',
+      source_type TEXT NOT NULL DEFAULT 'careers_portal',
+      source_url TEXT NOT NULL DEFAULT '',
+      last_verified_at TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'Discovered' CHECK(status IN ('Discovered', 'Matched', 'Opportunity Found', 'Shortlisted', 'Outreach Drafted', 'Contacted', 'Replied', 'Interview', 'Selected', 'Rejected', 'Closed')),
+      applied_date TEXT NOT NULL DEFAULT '',
+      job_description TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      response_notes TEXT NOT NULL DEFAULT '',
+      interview_stage TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS networking_activities (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      activity_type TEXT NOT NULL,
+      entity_type TEXT NOT NULL DEFAULT '',
+      entity_id TEXT NOT NULL DEFAULT '',
+      summary TEXT NOT NULL,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_companies_cat ON companies(category, is_startup);
+    CREATE INDEX IF NOT EXISTS idx_opps_company ON opportunities(company_id, verification_status);
+    CREATE INDEX IF NOT EXISTS idx_matches_user ON company_matches(user_id, compatibility_score DESC);
+    CREATE INDEX IF NOT EXISTS idx_outreach_hist_user ON outreach_history(user_id, sent_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_connect_apps_user ON connect_applications(user_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_followups_user ON follow_ups(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_net_act_user ON networking_activities(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_activity_events (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL CHECK(category IN (
+        'Coding Arena',
+        'Practice Arena',
+        'Learning Hub',
+        'Career Roadmap',
+        'Projects',
+        'Certifications'
+      )),
+      event_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      occurred_at TEXT NOT NULL,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      UNIQUE(user_id, dedupe_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_certifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      issuer TEXT NOT NULL DEFAULT '',
+      credential_url TEXT NOT NULL DEFAULT '',
+      completed_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_activity_events_user_date ON user_activity_events(user_id, occurred_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_user_certs_user ON user_certifications(user_id, completed_at DESC);
   `);
 }
 
@@ -572,6 +888,21 @@ function runMigrations(db) {
   if (!cols.some((col) => col.name === 'used_at')) {
     db.exec('ALTER TABLE email_verifications ADD COLUMN used_at TEXT;');
   }
+
+  const connCols = db.prepare('PRAGMA table_info(user_connections)').all().map((c) => c.name);
+  const addConnCol = (name, def) => {
+    if (!connCols.includes(name)) {
+      db.exec(`ALTER TABLE user_connections ADD COLUMN ${name} ${def};`);
+    }
+  };
+  addConnCol('company_id', "TEXT DEFAULT ''");
+  addConnCol('contact_type', "TEXT NOT NULL DEFAULT 'mentor'");
+  addConnCol('linkedin_url', "TEXT NOT NULL DEFAULT ''");
+  addConnCol('public_profile_url', "TEXT NOT NULL DEFAULT ''");
+  addConnCol('email_verified_by_user', 'INTEGER NOT NULL DEFAULT 0');
+  addConnCol('verified_email', "TEXT NOT NULL DEFAULT ''");
+  addConnCol('source_attribution', "TEXT NOT NULL DEFAULT 'User Added'");
+  addConnCol('last_verified_at', "TEXT NOT NULL DEFAULT ''");
 }
 
 function seedSystemData(db) {
@@ -600,7 +931,8 @@ function seedSystemData(db) {
       summary = excluded.summary
   `);
 
-  for (const cat of CAREER_TAXONOMY_SEED) {
+  const mergedCategories = getAllIndustryCategories(CAREER_TAXONOMY_SEED);
+  for (const cat of mergedCategories) {
     insertCat.run(cat.id, cat.name, cat.slug, cat.description, cat.sortOrder);
     for (const sp of cat.specializations) {
       insertSpec.run(
@@ -847,6 +1179,141 @@ function seedSystemData(db) {
   }
 
   seedPracticeArenaData(db, now);
+  seedConnectData(db, now);
+}
+
+function seedConnectData(db, now) {
+  const insCompany = db.prepare(`
+    INSERT INTO companies (
+      id, slug, name, category, secondary_categories_json, is_startup, founding_year,
+      funding_stage, size_band, domains_json, specializations_json, role_types_json,
+      experience_levels_json, required_skills_json, tech_stack_json, location, country,
+      work_modes_json, website_url, careers_url, description, products_focus,
+      hiring_signal_status, verification_confidence, public_leaders_json, last_verified_at, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      category = excluded.category,
+      secondary_categories_json = excluded.secondary_categories_json,
+      is_startup = excluded.is_startup,
+      founding_year = excluded.founding_year,
+      funding_stage = excluded.funding_stage,
+      size_band = excluded.size_band,
+      domains_json = excluded.domains_json,
+      specializations_json = excluded.specializations_json,
+      role_types_json = excluded.role_types_json,
+      experience_levels_json = excluded.experience_levels_json,
+      required_skills_json = excluded.required_skills_json,
+      tech_stack_json = excluded.tech_stack_json,
+      location = excluded.location,
+      country = excluded.country,
+      work_modes_json = excluded.work_modes_json,
+      website_url = excluded.website_url,
+      careers_url = excluded.careers_url,
+      description = excluded.description,
+      products_focus = excluded.products_focus,
+      hiring_signal_status = excluded.hiring_signal_status,
+      verification_confidence = excluded.verification_confidence,
+      public_leaders_json = excluded.public_leaders_json,
+      last_verified_at = excluded.last_verified_at
+  `);
+
+  const delSources = db.prepare('DELETE FROM company_sources WHERE company_id = ?');
+  const insSource = db.prepare(`
+    INSERT INTO company_sources (id, company_id, source_name, source_type, source_url, last_verified_at, status, notes)
+    VALUES (?, ?, ?, ?, ?, ?, 'active', '')
+  `);
+
+  for (const c of SEEDED_COMPANIES) {
+    insCompany.run(
+      c.id,
+      c.slug,
+      c.name,
+      c.category,
+      JSON.stringify(c.secondaryCategories || []),
+      c.isStartup ? 1 : 0,
+      c.foundingYear ?? null,
+      c.fundingStage || 'Not disclosed',
+      c.sizeBand || '',
+      JSON.stringify(c.domains || []),
+      JSON.stringify(c.specializations || []),
+      JSON.stringify(c.roleTypes || []),
+      JSON.stringify(c.experienceLevels || []),
+      JSON.stringify(c.requiredSkills || []),
+      JSON.stringify(c.techStack || []),
+      c.location || '',
+      c.country || '',
+      JSON.stringify(c.workModes || []),
+      c.websiteUrl || '',
+      c.careersUrl || '',
+      c.description || '',
+      c.productsFocus || '',
+      c.hiringSignalStatus || 'careers_portal',
+      c.verificationConfidence || 'public_record',
+      JSON.stringify(c.publicLeaders || []),
+      c.lastVerifiedAt || now,
+      now
+    );
+
+    delSources.run(c.id);
+    (c.sources || []).forEach((src, idx) => {
+      insSource.run(
+        `${c.id}-src-${idx + 1}`,
+        c.id,
+        src.sourceName,
+        src.sourceType,
+        src.sourceUrl,
+        c.lastVerifiedAt || now
+      );
+    });
+  }
+
+  const insOpp = db.prepare(`
+    INSERT INTO opportunities (
+      id, company_id, user_id, company_name, title, role_type, engineering_domain,
+      work_mode, location, experience_level, required_skills_json, eligibility_criteria_json,
+      description, source_name, source_url, verification_status, is_stale, last_verified_at, created_at
+    ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      company_name = excluded.company_name,
+      title = excluded.title,
+      role_type = excluded.role_type,
+      engineering_domain = excluded.engineering_domain,
+      work_mode = excluded.work_mode,
+      location = excluded.location,
+      experience_level = excluded.experience_level,
+      required_skills_json = excluded.required_skills_json,
+      eligibility_criteria_json = excluded.eligibility_criteria_json,
+      description = excluded.description,
+      source_name = excluded.source_name,
+      source_url = excluded.source_url,
+      verification_status = excluded.verification_status,
+      last_verified_at = excluded.last_verified_at
+  `);
+
+  const companyById = new Map(SEEDED_COMPANIES.map((c) => [c.id, c]));
+  for (const opp of SEEDED_OPPORTUNITY_PORTALS) {
+    const cmp = companyById.get(opp.companyId);
+    insOpp.run(
+      opp.id,
+      opp.companyId,
+      cmp?.name || '',
+      opp.title,
+      opp.roleType,
+      opp.engineeringDomain,
+      opp.workMode,
+      opp.location,
+      opp.experienceLevel,
+      JSON.stringify(opp.requiredSkills || []),
+      JSON.stringify(opp.eligibilityCriteria || []),
+      opp.description,
+      opp.sourceName,
+      opp.sourceUrl,
+      opp.verificationStatus,
+      opp.lastVerifiedAt || now,
+      now
+    );
+  }
 }
 
 function seedPracticeArenaData(db, now) {

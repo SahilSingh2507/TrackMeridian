@@ -1361,3 +1361,43 @@ export interface ConnectAnalyticsData {
   applicationFunnel: { status: OpportunityTrackerStatus; count: number }[];
   recentActivities: { id: string; activityType: string; summary: string; createdAt: string }[];
 }
+
+export type ActivityCategory =
+  | 'Coding Arena'
+  | 'Practice Arena'
+  | 'Learning Hub'
+  | 'Career Roadmap'
+  | 'Projects'
+  | 'Certifications';
+
+export interface PassportActivityTask {
+  id: string;
+  category: ActivityCategory;
+  eventType: string;
+  title: string;
+  occurredAt: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PassportActivityDay {
+  date: string;
+  count: number;
+  intensity: 0 | 1 | 2 | 3 | 4;
+  categories: ActivityCategory[];
+  tasks: PassportActivityTask[];
+}
+
+export interface PassportActivityReport {
+  selectedYear: number;
+  availableYears: number[];
+  todayLocal: string;
+  stats: {
+    totalActiveDays: number;
+    currentStreak: number;
+    longestStreak: number;
+    totalActivities: number;
+    allTimeActiveDays: number;
+    allTimeActivities: number;
+  };
+  days: Record<string, PassportActivityDay>;
+}

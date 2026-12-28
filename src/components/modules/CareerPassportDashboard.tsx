@@ -9,6 +9,7 @@ import {
 } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
 import { ModuleSkeleton, StateBanner, SubNavTabs } from '../ui/Primitives';
+import { ActivityHeatmapSection } from '../passport/ActivityHeatmapSection';
 
 interface CareerPassportDashboardProps {
   session: SessionContext;
@@ -139,8 +140,9 @@ export const CareerPassportDashboard: React.FC<CareerPassportDashboardProps> = (
       )}
 
       {activeTab === 'dossier' && (
-        <div className="m-surface rounded-3xl overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12">
+        <div className="space-y-6">
+          <div className="m-surface rounded-3xl overflow-hidden">
+            <div className="grid grid-cols-1 lg:grid-cols-12">
             <div className="lg:col-span-4 min-h-[260px] bg-gradient-to-b from-[#1A1C1E] via-[#222426] to-[#17191B] flex flex-col justify-between overflow-hidden">
               <div className="px-5 pt-5 pb-2">
                 <MeridianLogo size="sm" variant="dark" />
@@ -274,6 +276,9 @@ export const CareerPassportDashboard: React.FC<CareerPassportDashboardProps> = (
               </div>
             </div>
           </div>
+          </div>
+
+          <ActivityHeatmapSection />
         </div>
       )}
 

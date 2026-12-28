@@ -38,6 +38,7 @@ import {
   LanguageRuntimeInfo,
   LearningResource,
   MeridianPreferences,
+  PassportActivityReport,
   PlacementOpportunity,
   PracticeCatalogData,
   PracticeOverviewData,
@@ -915,4 +916,17 @@ export const meridianApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getPassportActivity: (year?: number) => {
+    const params = new URLSearchParams();
+    if (year) params.set('year', String(year));
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) params.set('tz', tz);
+    } catch {
+      // ignore
+    }
+    params.set('offsetMinutes', String(new Date().getTimezoneOffset()));
+    return request<PassportActivityReport>(`/api/passport/activity?${params.toString()}`);
+  },
 };

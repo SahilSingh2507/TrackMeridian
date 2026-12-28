@@ -21,6 +21,9 @@ import {
   verifySessionCookie,
 } from './security.mjs';
 import { generatePersonalizedRoadmap, searchCareerSpecializations } from './roadmapGenerator.mjs';
+import { handleIndustryRoadmapRoutes } from './industryRoadmapRouter.mjs';
+import { handleConnectRoutes } from './connectRouter.mjs';
+import { getPassportActivityReport } from './activityTracker.mjs';
 import { PRACTICE_QUESTION_BANK } from './practiceBank.mjs';
 import { PLACEMENT_SIMULATION_PRESETS } from './banks/aptitudeQuestions.mjs';
 import { evaluateCodeSubmission, getLanguageRuntimes } from './codeRunner.mjs';
@@ -1386,6 +1389,22 @@ async function handleApi(req, res, urlObj) {
     });
   }
 
+  if (pathname.startsWith('/api/roadmap/industry/') || pathname === '/api/roadmap/resources' || pathname === '/api/roadmap/resources/verify') {
+    const publicOrAuthed = inspectSession(req);
+    const handled = await handleIndustryRoadmapRoutes({
+      req,
+      res,
+      pathname,
+      method,
+      urlObj,
+      db,
+      userId: publicOrAuthed.session?.user_id || null,
+      readJsonBody,
+      sendJson,
+    });
+    if (handled !== false) return;
+  }
+
   // All remaining endpoints require authentication
   const auth = inspectSession(req);
   if (!auth.session) {
@@ -1789,6 +1808,22 @@ async function handleApi(req, res, urlObj) {
     const del = db.prepare('DELETE FROM career_roadmaps WHERE id = ? AND user_id = ?').run(roadmapId, userId);
     if (del.changes === 0) return sendJson(res, 404, { error: 'Roadmap not found.' });
     return sendJson(res, 200, { deleted: true });
+  }
+
+  // Industry-Driven Engineering Career Roadmap, Notes, AI Generator & Mastery Routes
+  if (pathname.startsWith('/api/roadmap/')) {
+    const handled = await handleIndustryRoadmapRoutes({
+      req,
+      res,
+      pathname,
+      method,
+      urlObj,
+      db,
+      userId,
+      readJsonBody,
+      sendJson,
+    });
+    if (handled !== false) return;
   }
 
   // ==================== DEVELOPER PORTAL (RBAC PROTECTED) ====================
@@ -3299,50 +3334,62 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { saved: Boolean(saved), progress });
   }
 
-  // MERIDIAN Connect (User-created connections & outreach)
-  if (method === 'GET' && pathname === '/api/connect') {
-    const rows = db.prepare('SELECT * FROM user_connections WHERE user_id = ? ORDER BY updated_at DESC').all(userId);
+  // Career Passport: Coding & Learning Activity Streak Heatmap
+  if (method === 'GET' && pathname === '/api/passport/activity') {
+    const yearParam = urlObj.searchParams.get('year');
+    const tz = String(urlObj.searchParams.get('tz') || '').trim();
+    const offsetMinutes = Number(urlObj.searchParams.get('offsetMinutes') || 0);
+    const report = getPassportActivityReport(db, userId, {
+      year: yearParam ? Number(yearParam) : undefined,
+      timeZone: tz,
+      offsetMinutes,
+    });
+    return sendJson(res, 200, report);
+  }
+
+  if (method === 'GET' && pathname === '/api/passport/certifications') {
+    const rows = db
+      .prepare('SELECT * FROM user_certifications WHERE user_id = ? ORDER BY completed_at DESC')
+      .all(userId);
     return sendJson(res, 200, {
-      connections: rows.map((r) => ({
+      certifications: rows.map((r) => ({
         id: r.id,
-        name: r.contact_name,
-        role: r.role,
-        company: r.organization,
-        sharedContext: r.shared_context,
-        status: r.status,
-        outreachNote: r.outreach_note,
-        updatedAt: r.updated_at,
+        title: r.title,
+        issuer: r.issuer,
+        credentialUrl: r.credential_url,
+        completedAt: r.completed_at,
       })),
     });
   }
 
-  if (method === 'POST' && pathname === '/api/connect') {
+  if (method === 'POST' && pathname === '/api/passport/certifications') {
     const body = await readJsonBody(req);
-    const name = String(body.name || '').trim();
-    const role = String(body.role || '').trim();
-    const company = String(body.company || '').trim();
-    if (!name || !role || !company) return sendJson(res, 400, { error: 'Contact name, role, and organization are required.' });
-    const id = `ucon-${crypto.randomUUID()}`;
+    const title = String(body.title || '').trim();
+    if (!title) return sendJson(res, 400, { error: 'Certification title is required.' });
+    const id = `ucert-${crypto.randomUUID()}`;
     const now = new Date().toISOString();
+    const completedAt = String(body.completedAt || '').trim() || now;
     db.prepare(`
-      INSERT INTO user_connections (id, user_id, contact_name, role, organization, shared_context, status, outreach_note, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, userId, name, role, company, String(body.sharedContext || ''), String(body.status || 'Draft Ready'), String(body.outreachNote || ''), now);
+      INSERT INTO user_certifications (id, user_id, title, issuer, credential_url, completed_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, userId, title, String(body.issuer || '').trim(), String(body.credentialUrl || '').trim(), completedAt, now);
     return sendJson(res, 201, { id });
   }
 
-  const connectPatch = pathname.match(/^\/api\/connect\/([^/]+)$/);
-  if (method === 'PATCH' && connectPatch) {
-    const body = await readJsonBody(req);
-    const cur = db.prepare('SELECT * FROM user_connections WHERE id = ? AND user_id = ?').get(connectPatch[1], userId);
-    if (!cur) return sendJson(res, 404, { error: 'Connection not found.' });
-    db.prepare('UPDATE user_connections SET status = ?, outreach_note = ?, updated_at = ? WHERE id = ?').run(
-      String(body.status ?? cur.status),
-      String(body.outreachNote ?? cur.outreach_note),
-      new Date().toISOString(),
-      cur.id
-    );
-    return sendJson(res, 200, { ok: true });
+  // MERIDIAN Connect (AI Career Opportunity Intelligence Platform)
+  if (pathname === '/api/connect' || pathname.startsWith('/api/connect/')) {
+    const handled = await handleConnectRoutes({
+      req,
+      res,
+      pathname,
+      method,
+      urlObj,
+      db,
+      userId,
+      readJsonBody,
+      sendJson,
+    });
+    if (handled !== false) return;
   }
 
   return sendJson(res, 404, { error: 'API endpoint not found.' });
@@ -3391,6 +3438,7 @@ function serveStaticDist(res, pathname) {
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
+    '.gif': 'image/gif',
     '.wav': 'audio/wav',
     '.json': 'application/json',
   };
