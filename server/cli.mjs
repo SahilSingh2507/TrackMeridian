@@ -8,7 +8,7 @@ const [, , cmd, arg1, arg2] = process.argv;
 
 async function main() {
   if (cmd === 'create-invite') {
-    const devCode = String(arg1 || 'MRD-DEV-001').toUpperCase();
+    const devCode = String(arg1 || 'MER-FOUNDER-001').toUpperCase();
     const ttlMinutes = Math.max(5, Math.min(180, Number(arg2) || 30));
     const dev = db.prepare('SELECT * FROM developer_accounts WHERE developer_code = ?').get(devCode);
     if (!dev) {
@@ -71,7 +71,7 @@ async function main() {
   }
 
   console.log('Usage:');
-  console.log('  node server/cli.mjs create-invite [MRD-DEV-001] [ttlMinutes]');
+  console.log('  node server/cli.mjs create-invite [MER-FOUNDER-001] [ttlMinutes]');
   console.log('  node server/cli.mjs list-devs');
   console.log('  node server/cli.mjs revoke-invite <invitationId>');
 }

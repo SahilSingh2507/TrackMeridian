@@ -153,6 +153,7 @@ function createSchema(db) {
       is_admin INTEGER NOT NULL DEFAULT 0,
       is_super_admin INTEGER NOT NULL DEFAULT 0,
       is_founder INTEGER NOT NULL DEFAULT 0,
+      privilege_label TEXT NOT NULL DEFAULT '',
       passcode_hash TEXT NOT NULL DEFAULT '',
       skills_json TEXT NOT NULL DEFAULT '[]',
       joining_date TEXT NOT NULL,
@@ -1000,6 +1001,7 @@ function runMigrations(db) {
     addDevCol('team_status', "TEXT NOT NULL DEFAULT 'Active'");
     addDevCol('is_super_admin', 'INTEGER NOT NULL DEFAULT 0');
     addDevCol('is_founder', 'INTEGER NOT NULL DEFAULT 0');
+    addDevCol('privilege_label', "TEXT NOT NULL DEFAULT ''");
     addDevCol('claimed_at', 'TEXT');
     addDevCol('updated_at', "TEXT NOT NULL DEFAULT ''");
     addDevCol('updated_by', "TEXT NOT NULL DEFAULT ''");
@@ -1008,7 +1010,23 @@ function runMigrations(db) {
   // Ensure a bootstrap Super Admin exists when none is set yet
   const superCnt = db.prepare('SELECT COUNT(*) AS cnt FROM developer_accounts WHERE is_super_admin = 1').get();
   if (superCnt.cnt === 0) {
-    db.prepare("UPDATE developer_accounts SET is_super_admin = 1 WHERE developer_code = 'MRD-DEV-001'").run();
+    db.prepare("UPDATE developer_accounts SET is_super_admin = 1 WHERE developer_code IN ('MER-FOUNDER-001', 'MRD-DEV-002')").run();
+  }
+
+  // Remove deprecated seeded profiles (Rohan Kulkarni & Vikram Desai) and update leadership to Founder
+  db.exec('BEGIN');
+  try {
+    db.prepare("DELETE FROM developer_tasks WHERE owner_name IN ('Rohan Kulkarni', 'Vikram Desai') OR assigned_developer_id IN ('dev-001', 'dev-003')").run();
+    db.prepare("DELETE FROM developer_updates WHERE author_name IN ('Rohan Kulkarni', 'Vikram Desai')").run();
+    db.prepare("DELETE FROM developer_accounts WHERE developer_code IN ('MRD-DEV-001', 'MRD-DEV-003') OR full_name IN ('Rohan Kulkarni', 'Vikram Desai')").run();
+    db.prepare("DELETE FROM users WHERE id IN ('usr-dev-001', 'usr-dev-003') OR email IN ('rohan.kulkarni@meridian.dev', 'vikram.desai@meridian.dev')").run();
+    db.prepare("UPDATE developer_teams SET lead_name = 'Founder', lead_developer_code = 'MER-FOUNDER-001' WHERE id = 'team-core-platform' OR lead_name LIKE '%Rohan Kulkarni%'").run();
+    db.prepare("UPDATE developer_accounts SET team_lead = 'Founder' WHERE team_lead LIKE '%Rohan Kulkarni%'").run();
+    db.prepare("UPDATE developer_accounts SET reporting_senior = 'Founder' WHERE reporting_senior LIKE '%Rohan Kulkarni%'").run();
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
   }
 
   // Ensure developer_invitations supports nullable expires_at and deactivated_at for reusable Developer Login QRs
@@ -1138,8 +1156,8 @@ function seedSystemData(db) {
       'team-core-platform',
       'MERIDIAN Core Platform & Security',
       'Owns authentication, role-based access control, database persistence, and developer portal infrastructure.',
-      'Rohan Kulkarni',
-      'MRD-DEV-001',
+      'Founder',
+      'MER-FOUNDER-001',
       'Backend Architecture & Identity',
       JSON.stringify([
         'Maintain zero-trust authentication & session integrity',
@@ -1165,31 +1183,27 @@ function seedSystemData(db) {
     );
 
     // Create linked developer user records + administrator-maintained developer profiles
-    // Note: Default seeded passcodes are only for local verification; admins rotate/issue QR invites.
     const seededDevs = [
       {
-        userId: 'usr-dev-001',
-        devId: 'dev-001',
-        code: 'MRD-DEV-001',
-        email: 'rohan.kulkarni@meridian.dev',
-        fullName: 'Rohan Kulkarni',
-        department: 'Computer Science and Engineering',
-        branch: 'Distributed Systems & Security',
-        academicYear: '4th Year (B.Tech)',
+        userId: 'usr-dev-founder-001',
+        devId: 'dev-founder-001',
+        code: 'MER-FOUNDER-001',
+        email: 'sahil.singh@meridian.dev',
+        fullName: 'Sahil Singh',
+        department: 'CINTEL',
+        branch: 'AI/ML',
+        academicYear: '2025–2029',
         teamId: 'team-core-platform',
-        teamLead: 'Rohan Kulkarni (Lead)',
-        designation: 'Platform Lead & Security Architect',
+        teamLead: 'None',
+        designation: 'Founder',
         isAdmin: 1,
         isSuperAdmin: 1,
-        workingGrade: 'A',
-        passcode: 'MRD-SEC-2026',
-        skills: ['Node.js', 'SQLite', 'Applied Cryptography', 'Auth & RBAC', 'TypeScript'],
-        joiningDate: '2025-08-14',
-        contributions: [
-          { date: '2026-12-18', summary: 'Implemented single-use QR invitation verification & audit trail', module: 'Auth & Security' },
-          { date: '2026-12-11', summary: 'Built scrypt password hashing and signed HTTP-only sessions', module: 'Identity Core' },
-          { date: '2026-11-29', summary: 'Designed database schema for multi-roadmap user persistence', module: 'Data Layer' },
-        ],
+        isFounder: 1,
+        workingGrade: 'S',
+        passcode: 'MeridianFounder2027',
+        skills: ['AI/ML', 'System Architecture', 'Auth & RBAC'],
+        joiningDate: '10 January 2027',
+        contributions: [],
       },
       {
         userId: 'usr-dev-002',
@@ -1205,6 +1219,7 @@ function seedSystemData(db) {
         designation: 'Experience & Roadmap Systems Lead',
         isAdmin: 1,
         isSuperAdmin: 0,
+        isFounder: 0,
         workingGrade: 'A',
         passcode: 'MRD-UIX-2026',
         skills: ['React 19', 'TypeScript', 'Three.js', 'Design Systems', 'Career Taxonomy'],
@@ -1213,29 +1228,6 @@ function seedSystemData(db) {
           { date: '2026-12-19', summary: 'Upgraded MERIDIAN brand geometry and adaptive light/dark marks', module: 'Brand Identity' },
           { date: '2026-12-14', summary: 'Authored multi-discipline career taxonomy & search autocomplete', module: 'Career Engine' },
           { date: '2026-12-03', summary: 'Refined WebGL graduation launch timing and audio controls', module: 'Launch Studio' },
-        ],
-      },
-      {
-        userId: 'usr-dev-003',
-        devId: 'dev-003',
-        code: 'MRD-DEV-003',
-        email: 'vikram.desai@meridian.dev',
-        fullName: 'Vikram Desai',
-        department: 'Electronics and Communication Engineering',
-        branch: 'Embedded Systems & Edge Telemetry',
-        academicYear: '3rd Year (B.Tech)',
-        teamId: 'team-core-platform',
-        teamLead: 'Rohan Kulkarni',
-        designation: 'Systems & Telemetry Contributor',
-        isAdmin: 0,
-        isSuperAdmin: 0,
-        workingGrade: 'B',
-        passcode: 'MRD-SYS-2026',
-        skills: ['C++', 'Embedded Linux', 'Python', 'API Testing', 'Observability'],
-        joiningDate: '2026-01-19',
-        contributions: [
-          { date: '2026-12-16', summary: 'Added ECE, EEE, Mechanical, Civil, and Aerospace taxonomy benchmarks', module: 'Engineering Catalogue' },
-          { date: '2026-12-08', summary: 'Verified OTP expiry enforcement and replay attack protections', module: 'Security QA' },
         ],
       },
     ];
@@ -1260,7 +1252,7 @@ function seedSystemData(db) {
         team_id, team_lead,
         designation, is_admin, is_super_admin, is_founder, passcode_hash, skills_json, joining_date,
         contribution_history_json, account_status, claimed_at, created_at, updated_at, updated_by
-      ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'active', ?, ?, ?, 'SYSTEM_SEED')
+      ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, 'SYSTEM_SEED')
     `);
 
     for (const d of seededDevs) {
@@ -1286,6 +1278,7 @@ function seedSystemData(db) {
         d.designation,
         d.isAdmin,
         d.isSuperAdmin || 0,
+        d.isFounder || 0,
         pwHash,
         JSON.stringify(d.skills),
         d.joiningDate,
@@ -1301,23 +1294,12 @@ function seedSystemData(db) {
       INSERT INTO developer_tasks (id, task_key, team_id, assigned_developer_id, owner_name, title, status, priority, branch, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insertTask.run('dt-1', 'MRD-501', 'team-core-platform', 'dev-001', 'Rohan Kulkarni', 'Enforce single-use QR token replay protection & audit events', 'Shipped', 'P0', 'sec/qr-invitation-auth', now, now);
     insertTask.run('dt-2', 'MRD-502', 'team-intelligence-ui', 'dev-002', 'Ananya Subramanian', 'Deploy 8-discipline career taxonomy autocomplete & roadmap engine', 'In Review', 'P0', 'feat/dynamic-roadmap-engine', now, now);
-    insertTask.run('dt-3', 'MRD-503', 'team-core-platform', 'dev-003', 'Vikram Desai', 'Verify SRM institutional domain rules & OTP rate limiting', 'In Progress', 'P1', 'chore/srm-domain-guard', now, now);
 
     const insertUpdate = db.prepare(`
       INSERT INTO developer_updates (id, team_id, author_name, title, summary, category, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
-    insertUpdate.run(
-      'du-1',
-      'team-core-platform',
-      'Rohan Kulkarni',
-      'Developer QR Security Policy v2 Active',
-      'All developer QR invitations now default to 15-minute single-use opaque tokens paired with secondary developer passcode verification.',
-      'Security',
-      now
-    );
     insertUpdate.run(
       'du-2',
       'team-intelligence-ui',
@@ -1328,22 +1310,19 @@ function seedSystemData(db) {
       now
     );
 
-    // Issue one fresh 60-minute demo QR invitation for MRD-DEV-001 (hashed in DB, raw logged once on initial seed)
     const initialToken = generateOpaqueToken(24);
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     db.prepare(`
       INSERT INTO developer_invitations (id, developer_account_id, token_hash, token_prefix, label, created_by, single_use, expires_at, created_at)
-      VALUES (?, 'dev-001', ?, ?, 'Initial Admin Verification Invite', 'SYSTEM_SEED', 1, ?, ?)
-    `).run('inv-seed-001', hashToken(initialToken), initialToken.slice(0, 8), expiresAt, now);
+      VALUES (?, 'dev-founder-001', ?, ?, 'Initial Founder Login QR', 'SYSTEM_SEED', 0, NULL, ?)
+    `).run('inv-seed-001', hashToken(initialToken), initialToken.slice(0, 8), now);
 
     const seedNotePath = path.join(DATA_DIR, 'seeded-dev-invite.txt');
     fs.writeFileSync(
       seedNotePath,
       `MERIDIAN Local Development Seed Notice (Do not commit to production)\n` +
-        `Developer Code: MRD-DEV-001\n` +
-        `Passcode: MRD-SEC-2026\n` +
-        `Initial Single-Use QR Token: ${initialToken}\n` +
-        `Generate fresh QR tokens anytime with: node server/cli.mjs create-invite MRD-DEV-001\n`,
+        `Developer Code: MER-FOUNDER-001\n` +
+        `Initial Reusable Login QR Token: ${initialToken}\n` +
+        `Generate fresh QR tokens anytime with: node server/cli.mjs create-invite MER-FOUNDER-001\n`,
       { mode: 0o600 }
     );
   }

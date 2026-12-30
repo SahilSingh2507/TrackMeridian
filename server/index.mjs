@@ -352,6 +352,7 @@ function buildUserContext(userId) {
         isAdmin: Boolean(devRow.is_admin || devRow.is_super_admin || devRow.is_founder),
         isSuperAdmin: Boolean(devRow.is_super_admin || devRow.is_founder),
         isFounder: Boolean(devRow.is_founder),
+        privilegeLabel: devRow.privilege_label || '',
         claimedAt: devRow.claimed_at || null,
         skills: safeJsonParse(devRow.skills_json, []),
         joiningDate: devRow.joining_date,

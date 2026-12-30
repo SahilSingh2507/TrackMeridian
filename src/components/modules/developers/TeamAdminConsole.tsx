@@ -788,7 +788,7 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                         type="text"
                         value={reportingSenior}
                         onChange={(e) => setReportingSenior(e.target.value)}
-                        placeholder="e.g. None or Rohan Kulkarni"
+                        placeholder="e.g. None or Founder"
                         className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
                       />
                     </div>

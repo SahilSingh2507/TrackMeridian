@@ -57,6 +57,7 @@ export function formatTeamMemberRow(row) {
     isAdmin: Boolean(row.is_admin || row.is_super_admin),
     isSuperAdmin: Boolean(row.is_super_admin),
     isFounder: Boolean(row.is_founder),
+    privilegeLabel: row.privilege_label || '',
     skills: safeJsonParse(row.skills_json, []),
     accountStatus: row.account_status,
     claimedAt: row.claimed_at || null,
@@ -339,11 +340,29 @@ export async function handleTeamAdminRoutes({
       }
     }
 
-    const isFounderRole =
-      Boolean(body.isFounder) || designation.toLowerCase() === 'founder';
     const requestedAdminRole = String(body.adminRole || '').trim();
-    const wantsAdmin = Boolean(body.isAdmin) || requestedAdminRole === 'admin' || requestedAdminRole === 'super_admin' || isFounderRole;
-    const wantsSuperAdmin = Boolean(body.isSuperAdmin) || requestedAdminRole === 'super_admin' || isFounderRole;
+    const isCustomPrivilege = requestedAdminRole === 'custom';
+    const customPrivilegeLabel = isCustomPrivilege ? String(body.customPrivilegeLabel || '').trim() : '';
+
+    if (isCustomPrivilege && !customPrivilegeLabel) {
+      sendJson(res, 400, { error: 'Please enter a custom privilege designation.' });
+      return true;
+    }
+    if (customPrivilegeLabel.length > 80) {
+      sendJson(res, 400, { error: 'Custom privilege designation must be 80 characters or fewer.' });
+      return true;
+    }
+
+    // Security invariant: 'custom' privilege labels NEVER grant admin, super-admin, or founder permissions.
+    // Only explicit authorized adminRole ('admin' / 'super_admin') or Founder designation grants permissions.
+    const isFounderRole =
+      !isCustomPrivilege && (Boolean(body.isFounder) || designation.toLowerCase() === 'founder');
+    const wantsAdmin =
+      !isCustomPrivilege &&
+      (Boolean(body.isAdmin) || requestedAdminRole === 'admin' || requestedAdminRole === 'super_admin' || isFounderRole);
+    const wantsSuperAdmin =
+      !isCustomPrivilege &&
+      (Boolean(body.isSuperAdmin) || requestedAdminRole === 'super_admin' || isFounderRole);
 
     if (wantsAdmin && !isSuperAdmin) {
       logAuditEvent(db, {
@@ -359,7 +378,40 @@ export async function handleTeamAdminRoutes({
     }
 
     let teamId = String(body.teamId || '').trim();
-    if (!teamId) {
+    const customTeamName = String(body.customTeamName || '').trim();
+    if (teamId === '__custom__' || (!teamId && customTeamName)) {
+      if (!customTeamName) {
+        sendJson(res, 400, { error: 'Please enter a custom team or guild name.' });
+        return true;
+      }
+      if (customTeamName.length > 100) {
+        sendJson(res, 400, { error: 'Custom team or guild name must be 100 characters or fewer.' });
+        return true;
+      }
+      const existingTeam = db
+        .prepare('SELECT id FROM developer_teams WHERE lower(name) = ?')
+        .get(customTeamName.toLowerCase());
+      if (existingTeam) {
+        teamId = existingTeam.id;
+      } else {
+        const slug = customTeamName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 28) || 'custom';
+        teamId = `team-${slug}-${crypto.randomUUID().slice(0, 6)}`;
+        db.prepare(`
+          INSERT INTO developer_teams (id, name, description, lead_name, lead_developer_code, focus_area, responsibilities_json, created_at)
+          VALUES (?, ?, ?, 'Founder', 'MER-FOUNDER-001', ?, '[]', ?)
+        `).run(
+          teamId,
+          customTeamName,
+          `MERIDIAN ${customTeamName} guild.`,
+          responsibleDomain || 'Engineering',
+          new Date().toISOString()
+        );
+      }
+    } else if (!teamId) {
       const defaultTeam = db.prepare('SELECT id FROM developer_teams ORDER BY created_at ASC LIMIT 1').get();
       teamId = defaultTeam?.id || 'team-core-platform';
     } else {
@@ -383,10 +435,10 @@ export async function handleTeamAdminRoutes({
           id, user_id, developer_code, email, full_name, avatar_url,
           department, branch, academic_year,
           responsible_domain, session_year, reporting_senior, working_grade, team_status,
-          team_id, team_lead, designation, is_admin, is_super_admin, is_founder,
+          team_id, team_lead, designation, is_admin, is_super_admin, is_founder, privilege_label,
           passcode_hash, skills_json, joining_date, contribution_history_json,
           account_status, claimed_at, created_at, updated_at, updated_by
-        ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '[]', ?, NULL, ?, ?, ?)
+        ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '[]', ?, NULL, ?, ?, ?)
       `).run(
         memberId,
         generatedCode,
@@ -407,6 +459,7 @@ export async function handleTeamAdminRoutes({
         wantsAdmin ? 1 : 0,
         wantsSuperAdmin ? 1 : 0,
         isFounderRole ? 1 : 0,
+        customPrivilegeLabel,
         JSON.stringify(skills),
         joiningDate,
         accountStatus,
@@ -439,6 +492,7 @@ export async function handleTeamAdminRoutes({
         workingGrade,
         isAdmin: wantsAdmin,
         isSuperAdmin: wantsSuperAdmin,
+        privilegeLabel: customPrivilegeLabel || undefined,
       },
     });
 
