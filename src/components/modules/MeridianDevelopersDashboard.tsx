@@ -275,6 +275,10 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
                       Authorized Admin
                     </span>
+                  ) : developer.privilegeLabel ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                      {developer.privilegeLabel}
+                    </span>
                   ) : null}
                 </div>
                 <div className="text-[14px] text-[var(--accent-olive-strong)] font-medium">

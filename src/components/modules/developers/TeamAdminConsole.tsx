@@ -128,7 +128,9 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
   const [workingGrade, setWorkingGrade] = useState<WorkingGrade>('A');
   const [email, setEmail] = useState('');
   const [teamId, setTeamId] = useState(initialAdminData.teams?.[0]?.id || 'team-core-platform');
-  const [adminRole, setAdminRole] = useState<'member' | 'admin' | 'super_admin'>('member');
+  const [customTeamName, setCustomTeamName] = useState('');
+  const [adminRole, setAdminRole] = useState<'member' | 'admin' | 'super_admin' | 'custom'>('member');
+  const [customPrivilegeLabel, setCustomPrivilegeLabel] = useState('');
   const [skillsText, setSkillsText] = useState('');
   const [photoUploading, setPhotoUploading] = useState(false);
   const [savingMember, setSavingMember] = useState(false);
@@ -247,11 +249,13 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
         workingGrade,
         email: email.trim() || undefined,
         teamId,
+        customTeamName: teamId === '__custom__' ? customTeamName.trim() : undefined,
         skills: skillsText
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
-        adminRole: isSuperAdmin ? effectiveAdminRole : 'member',
+        adminRole: isSuperAdmin || effectiveAdminRole === 'custom' ? effectiveAdminRole : 'member',
+        customPrivilegeLabel: effectiveAdminRole === 'custom' ? customPrivilegeLabel.trim() : undefined,
       });
 
       setSelectedMemberForQr(res.member);
@@ -272,7 +276,10 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
       setTeamStatus('Active');
       setWorkingGrade('A');
       setEmail('');
+      setTeamId(teams[0]?.id || 'team-core-platform');
+      setCustomTeamName('');
       setAdminRole('member');
+      setCustomPrivilegeLabel('');
       setSkillsText('');
 
       await refreshAdminData();
@@ -883,7 +890,19 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                             {t.name}
                           </option>
                         ))}
+                        <option value="__custom__">Other / Custom</option>
                       </select>
+                      {teamId === '__custom__' && (
+                        <input
+                          id="cm-team-custom"
+                          type="text"
+                          required
+                          value={customTeamName}
+                          onChange={(e) => setCustomTeamName(e.target.value)}
+                          placeholder="Enter custom team or guild name"
+                          className="mt-2 w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -906,22 +925,33 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                       <label htmlFor="cm-role" className="block text-[12px] font-medium text-[var(--text-secondary)]">
                         Admin Privilege Tier
                       </label>
-                      {isSuperAdmin ? (
-                        <select
-                          id="cm-role"
-                          value={adminRole}
-                          onChange={(e) =>
-                            setAdminRole(e.target.value as 'member' | 'admin' | 'super_admin')
-                          }
-                          className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-                        >
-                          <option value="member">Team Member (Standard)</option>
-                          <option value="admin">Authorized Administrator</option>
-                          <option value="super_admin">Founder / Super Admin</option>
-                        </select>
-                      ) : (
-                        <div className="px-3.5 py-2 rounded-xl text-[12px] bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                          Team Member (Only Founder/Super Admin can authorize admins)
+                      <select
+                        id="cm-role"
+                        value={adminRole}
+                        onChange={(e) =>
+                          setAdminRole(e.target.value as 'member' | 'admin' | 'super_admin' | 'custom')
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                      >
+                        <option value="member">Team Member (Standard)</option>
+                        {isSuperAdmin && <option value="admin">Authorized Administrator</option>}
+                        {isSuperAdmin && <option value="super_admin">Founder / Super Admin</option>}
+                        <option value="custom">Other / Custom</option>
+                      </select>
+                      {adminRole === 'custom' && (
+                        <input
+                          id="cm-role-custom"
+                          type="text"
+                          required
+                          value={customPrivilegeLabel}
+                          onChange={(e) => setCustomPrivilegeLabel(e.target.value)}
+                          placeholder="Enter custom privilege designation"
+                          className="mt-2 w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                        />
+                      )}
+                      {!isSuperAdmin && (
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          Only Founder/Super Admin can authorize admin permissions.
                         </div>
                       )}
                     </div>
@@ -1293,11 +1323,16 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
                               Admin
                             </span>
+                          ) : m.privilegeLabel ? (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                              {m.privilegeLabel}
+                            </span>
                           ) : null}
                         </div>
 
                         <div className="text-[13px] text-[var(--text-secondary)]">
                           <strong>{m.designation}</strong> · {m.responsibleDomain} · {m.department}
+                          {m.teamName ? ` · ${m.teamName}` : ''}
                         </div>
                         <div className="text-[12px] text-[var(--text-muted)]">
                           Session: {m.sessionYear} · Joined: {m.joiningDate} · Senior: {m.reportingSenior}
@@ -1556,6 +1591,22 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                 <div className="text-[11px] text-[var(--text-muted)]">Working Grade &amp; Status</div>
                 <div className="font-medium">
                   Grade {viewMember.workingGrade} · {viewMember.teamStatus}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)]">Assigned Guild / Team</div>
+                <div className="font-medium">{viewMember.teamName || 'None'}</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)]">Privilege Tier</div>
+                <div className="font-medium">
+                  {viewMember.isFounder
+                    ? 'Founder / Super Admin'
+                    : viewMember.isSuperAdmin
+                      ? 'Super Admin'
+                      : viewMember.isAdmin
+                        ? 'Authorized Administrator'
+                        : viewMember.privilegeLabel || 'Team Member (Standard)'}
                 </div>
               </div>
             </div>

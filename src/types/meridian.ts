@@ -103,6 +103,7 @@ export interface DeveloperProfile {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isFounder: boolean;
+  privilegeLabel?: string;
   claimedAt: string | null;
   skills: string[];
   joiningDate: string;
@@ -130,6 +131,7 @@ export interface TeamMemberRecord {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isFounder: boolean;
+  privilegeLabel?: string;
   skills: string[];
   accountStatus: string;
   claimedAt: string | null;

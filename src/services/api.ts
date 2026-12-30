@@ -368,8 +368,10 @@ export const meridianApi = {
     workingGrade: WorkingGrade;
     email?: string;
     teamId?: string;
+    customTeamName?: string;
     skills?: string[];
-    adminRole?: 'member' | 'admin' | 'super_admin';
+    adminRole?: 'member' | 'admin' | 'super_admin' | 'custom';
+    customPrivilegeLabel?: string;
   }) =>
     request<{ member: TeamMemberRecord }>('/api/developer/admin/members', {
       method: 'POST',
