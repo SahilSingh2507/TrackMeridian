@@ -16,6 +16,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  ShieldOff,
   Upload,
   User,
   UserCheck,
@@ -45,7 +46,9 @@ interface GeneratedQrState {
   qrDataUrl: string;
   qrPayload: string;
   tokenPrefix: string;
-  expiresAt: string;
+  singleUse: boolean;
+  expiresAt: string | null;
+  deactivated: boolean;
   revoked: boolean;
 }
 
@@ -402,20 +405,37 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
         qrDataUrl: res.qrDataUrl,
         qrPayload: res.qrPayload,
         tokenPrefix: res.invitation.tokenPrefix,
+        singleUse: res.invitation.singleUse,
         expiresAt: res.invitation.expiresAt,
+        deactivated: false,
         revoked: false,
       });
       setQrLabel('');
       setNotice(
         regenerate
-          ? `Regenerated single-use QR invitation for ${member.fullName} (${member.developerCode}). Previous unused QR tokens were revoked.`
-          : `Generated single-use QR invitation for ${member.fullName} (${member.developerCode}).`
+          ? `Regenerated ${res.invitation.singleUse ? 'onboarding' : 'reusable login'} QR for ${member.fullName} (${member.developerCode}). Previous unused QR tokens were revoked.`
+          : `Generated ${res.invitation.singleUse ? 'single-use onboarding' : 'reusable Developer Login'} QR for ${member.fullName} (${member.developerCode}).`
       );
       await refreshAdminData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not generate QR invitation.');
     } finally {
       setGeneratingQr(false);
+    }
+  };
+
+  const handleToggleInvitationStatus = async (invitationId: string, nextActive: boolean) => {
+    setError('');
+    setNotice('');
+    try {
+      await meridianApi.setDeveloperInvitationStatus(invitationId, nextActive);
+      if (generatedQr?.invitationId === invitationId) {
+        setGeneratedQr((prev) => (prev ? { ...prev, deactivated: !nextActive } : null));
+      }
+      setNotice(nextActive ? 'Developer QR login reactivated.' : 'Developer QR login deactivated.');
+      await refreshAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update QR status.');
     }
   };
 
@@ -485,11 +505,12 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
         <div><strong>Domain:</strong> ${escapeHtml(m.responsibleDomain)}</div>
         <div><strong>Session:</strong> ${escapeHtml(m.sessionYear)}</div>
         <div><strong>Working Grade:</strong> ${escapeHtml(m.workingGrade)}</div>
-        <div><strong>Expires:</strong> ${escapeHtml(new Date(generatedQr.expiresAt).toLocaleString())}</div>
+        <div><strong>Validity:</strong> ${generatedQr.expiresAt ? escapeHtml(new Date(generatedQr.expiresAt).toLocaleString()) : 'Reusable until revoked/deactivated'}</div>
       </div>
       <div class="note">
-        Single-use cryptographic invitation token (prefix ${escapeHtml(generatedQr.tokenPrefix)}).
-        Scan this QR code in the MERIDIAN Developer Portal to verify your identity and claim your profile.
+        ${generatedQr.singleUse
+          ? `Single-use onboarding token (prefix ${escapeHtml(generatedQr.tokenPrefix)}). Scan in the MERIDIAN Developer Portal to verify identity and claim your profile.`
+          : `Reusable Developer Login QR (prefix ${escapeHtml(generatedQr.tokenPrefix)}). Requires your Developer Passcode on every login.`}
       </div>
     </div>
     <script>window.onload = function() { window.print(); };</script>
@@ -932,7 +953,9 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                       QR Code Generation
                     </h4>
                     <p className="text-[12px] text-[var(--text-muted)]">
-                      Single-use, expiry-based, SHA-256 token hash stored.
+                      {selectedMemberForQr?.isClaimed
+                        ? 'Reusable Developer Login QR (requires passcode on every login until revoked or deactivated).'
+                        : 'Onboarding QR for unclaimed profiles (single-use claim) · Reusable login QR once claimed.'}
                     </p>
                   </div>
                 </div>
@@ -981,33 +1004,35 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                     </div>
                   </div>
 
-                  {/* TTL & Label */}
-                  <div className="grid grid-cols-2 gap-3">
+                  {/* TTL (onboarding only) & Label */}
+                  <div className={`grid ${selectedMemberForQr.isClaimed ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
+                    {!selectedMemberForQr.isClaimed && (
+                      <div className="space-y-1">
+                        <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+                          Onboarding Expiry
+                        </label>
+                        <select
+                          value={qrTtlMinutes}
+                          onChange={(e) => setQrTtlMinutes(Number(e.target.value))}
+                          className="w-full px-3 py-2 rounded-xl text-[13px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                        >
+                          <option value={15}>15 Minutes</option>
+                          <option value={60}>1 Hour</option>
+                          <option value={1440}>24 Hours</option>
+                          <option value={4320}>3 Days</option>
+                          <option value={10080}>7 Days</option>
+                        </select>
+                      </div>
+                    )}
                     <div className="space-y-1">
                       <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
-                        Invitation Expiry
-                      </label>
-                      <select
-                        value={qrTtlMinutes}
-                        onChange={(e) => setQrTtlMinutes(Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-xl text-[13px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-                      >
-                        <option value={15}>15 Minutes</option>
-                        <option value={60}>1 Hour</option>
-                        <option value={1440}>24 Hours</option>
-                        <option value={4320}>3 Days</option>
-                        <option value={10080}>7 Days</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
-                        Invitation Label
+                        {selectedMemberForQr.isClaimed ? 'Login QR Label' : 'Invitation Label'}
                       </label>
                       <input
                         type="text"
                         value={qrLabel}
                         onChange={(e) => setQrLabel(e.target.value)}
-                        placeholder="Onboarding Invite"
+                        placeholder={selectedMemberForQr.isClaimed ? 'Reusable Developer Login QR' : 'Onboarding Invite'}
                         className="w-full px-3 py-2 rounded-xl text-[13px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
                       />
                     </div>
@@ -1051,10 +1076,18 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                           className={`px-2.5 py-0.5 rounded-full font-medium ${
                             generatedQr.revoked
                               ? 'bg-[var(--status-error-bg)] text-[var(--status-error)]'
-                              : 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+                              : generatedQr.deactivated
+                                ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]'
+                                : 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
                           }`}
                         >
-                          {generatedQr.revoked ? 'Revoked' : 'Single-Use · Active'}
+                          {generatedQr.revoked
+                            ? 'Revoked'
+                            : generatedQr.deactivated
+                              ? 'Deactivated'
+                              : generatedQr.singleUse
+                                ? 'Single-Use · Active'
+                                : 'Reusable Login · Active'}
                         </span>
                       </div>
 
@@ -1062,7 +1095,7 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                         <img
                           src={generatedQr.qrDataUrl}
                           alt={`QR Code for ${generatedQr.member.developerCode}`}
-                          className={`w-52 h-52 ${generatedQr.revoked ? 'opacity-30 grayscale' : ''}`}
+                          className={`w-52 h-52 ${generatedQr.revoked || generatedQr.deactivated ? 'opacity-30 grayscale' : ''}`}
                         />
                       </div>
 
@@ -1090,10 +1123,12 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                       </div>
 
                       <div className="text-[11.5px] text-[var(--text-muted)]">
-                        Expires: {new Date(generatedQr.expiresAt).toLocaleString()}
+                        {generatedQr.expiresAt
+                          ? `Expires: ${new Date(generatedQr.expiresAt).toLocaleString()}`
+                          : 'Permanently reusable across unlimited logins until revoked or deactivated. Passcode required on each scan.'}
                       </div>
 
-                      <div className="w-full grid grid-cols-3 gap-2 pt-1">
+                      <div className="w-full grid grid-cols-2 gap-2 pt-1">
                         <button
                           type="button"
                           onClick={handleDownloadQrPng}
@@ -1110,6 +1145,21 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                           <Printer className="w-3.5 h-3.5 text-[var(--accent-olive-strong)]" />
                           <span>Print</span>
                         </button>
+                        {!generatedQr.revoked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleToggleInvitationStatus(
+                                generatedQr.invitationId,
+                                generatedQr.deactivated
+                              )
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[12px] font-medium bg-[var(--status-warning-bg)] text-[var(--status-warning)] cursor-pointer"
+                          >
+                            <ShieldOff className="w-3.5 h-3.5" />
+                            <span>{generatedQr.deactivated ? 'Reactivate' : 'Deactivate'}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={generatedQr.revoked}
@@ -1343,11 +1393,15 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
               {invitations.map((inv) => {
                 const status = inv.revoked_at
                   ? 'Revoked'
-                  : inv.used_at
-                    ? 'Consumed'
-                    : new Date(inv.expires_at).getTime() <= Date.now()
-                      ? 'Expired'
-                      : 'Active';
+                  : inv.deactivated_at
+                    ? 'Deactivated'
+                    : !inv.single_use
+                      ? 'Reusable · Active'
+                      : inv.used_at
+                        ? 'Consumed'
+                        : inv.expires_at && new Date(inv.expires_at).getTime() <= Date.now()
+                          ? 'Expired'
+                          : 'Active';
                 return (
                   <div
                     key={inv.id}
@@ -1361,28 +1415,44 @@ export const TeamAdminConsole: React.FC<TeamAdminConsoleProps> = ({
                         Prefix {inv.token_prefix}… · {inv.label} · By {inv.created_by}
                       </div>
                       <div className="text-[11px] text-[var(--text-muted)]">
-                        Expires: {new Date(inv.expires_at).toLocaleString()}
+                        {inv.expires_at
+                          ? `Expires: ${new Date(inv.expires_at).toLocaleString()}`
+                          : 'Reusable Developer Login QR (until revoked/deactivated)'}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
-                          status === 'Active'
+                          status === 'Active' || status === 'Reusable · Active'
                             ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
-                            : 'bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
+                            : status === 'Deactivated'
+                              ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]'
+                              : 'bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
                         }`}
                       >
                         {status}
                       </span>
-                      {status === 'Active' && (
-                        <button
-                          type="button"
-                          onClick={() => void handleRevokeQr(inv.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-[var(--status-error-bg)] text-[var(--status-error)] cursor-pointer"
-                        >
-                          <Ban className="w-3 h-3" />
-                          Revoke
-                        </button>
+                      {(status === 'Active' || status === 'Reusable · Active' || status === 'Deactivated') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleToggleInvitationStatus(inv.id, status === 'Deactivated')
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-[var(--status-warning-bg)] text-[var(--status-warning)] cursor-pointer"
+                          >
+                            <ShieldOff className="w-3 h-3" />
+                            {status === 'Deactivated' ? 'Reactivate' : 'Deactivate'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeQr(inv.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-[var(--status-error-bg)] text-[var(--status-error)] cursor-pointer"
+                          >
+                            <Ban className="w-3 h-3" />
+                            Revoke
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

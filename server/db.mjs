@@ -172,8 +172,9 @@ function createSchema(db) {
       label TEXT NOT NULL DEFAULT '',
       created_by TEXT NOT NULL,
       single_use INTEGER NOT NULL DEFAULT 1,
-      expires_at TEXT NOT NULL,
+      expires_at TEXT,
       used_at TEXT,
+      deactivated_at TEXT,
       revoked_at TEXT,
       created_at TEXT NOT NULL
     );
@@ -1008,6 +1009,54 @@ function runMigrations(db) {
   const superCnt = db.prepare('SELECT COUNT(*) AS cnt FROM developer_accounts WHERE is_super_admin = 1').get();
   if (superCnt.cnt === 0) {
     db.prepare("UPDATE developer_accounts SET is_super_admin = 1 WHERE developer_code = 'MRD-DEV-001'").run();
+  }
+
+  // Ensure developer_invitations supports nullable expires_at and deactivated_at for reusable Developer Login QRs
+  const invInfo = db.prepare('PRAGMA table_info(developer_invitations)').all();
+  const invCols = invInfo.map((c) => c.name);
+  const expCol = invInfo.find((c) => c.name === 'expires_at');
+  if (expCol && expCol.notnull === 1) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN;');
+    try {
+      db.exec(`
+        CREATE TABLE developer_invitations_migrated (
+          id TEXT PRIMARY KEY,
+          developer_account_id TEXT NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+          token_hash TEXT NOT NULL UNIQUE,
+          token_prefix TEXT NOT NULL,
+          label TEXT NOT NULL DEFAULT '',
+          created_by TEXT NOT NULL,
+          single_use INTEGER NOT NULL DEFAULT 1,
+          expires_at TEXT,
+          used_at TEXT,
+          deactivated_at TEXT,
+          revoked_at TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        INSERT INTO developer_invitations_migrated (
+          id, developer_account_id, token_hash, token_prefix, label, created_by,
+          single_use, expires_at, used_at, deactivated_at, revoked_at, created_at
+        )
+        SELECT
+          id, developer_account_id, token_hash, token_prefix, label, created_by,
+          single_use, expires_at, used_at, NULL, revoked_at, created_at
+        FROM developer_invitations;
+
+        DROP TABLE developer_invitations;
+        ALTER TABLE developer_invitations_migrated RENAME TO developer_invitations;
+        CREATE INDEX IF NOT EXISTS idx_dev_invitations_dev ON developer_invitations(developer_account_id);
+      `);
+      db.exec('COMMIT;');
+    } catch (err) {
+      db.exec('ROLLBACK;');
+      throw err;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  } else if (!invCols.includes('deactivated_at')) {
+    db.exec('ALTER TABLE developer_invitations ADD COLUMN deactivated_at TEXT;');
   }
 }
 

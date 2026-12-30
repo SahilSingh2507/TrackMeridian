@@ -1244,27 +1244,17 @@ async function handleApi(req, res, urlObj) {
         status: 'failure',
         ...clientMeta,
       });
-      return sendJson(res, 403, { error: 'This developer invitation has been revoked by an administrator.' });
+      return sendJson(res, 403, { error: 'This developer QR invitation has been revoked by an administrator.' });
     }
 
-    if (inv.single_use && inv.used_at) {
+    if (inv.deactivated_at) {
       logAuditEvent(db, {
         actorIdentifier: inv.developer_code,
-        eventType: 'dev_qr_replay_blocked',
+        eventType: 'dev_qr_deactivated_blocked',
         status: 'failure',
         ...clientMeta,
       });
-      return sendJson(res, 403, { error: 'This single-use QR invitation has already been consumed. Request a fresh invitation.' });
-    }
-
-    if (new Date(inv.expires_at).getTime() <= Date.now()) {
-      logAuditEvent(db, {
-        actorIdentifier: inv.developer_code,
-        eventType: 'dev_qr_expired',
-        status: 'failure',
-        ...clientMeta,
-      });
-      return sendJson(res, 403, { error: 'This developer QR invitation has expired.' });
+      return sendJson(res, 403, { error: 'This developer QR invitation is currently deactivated by an administrator.' });
     }
 
     if (inv.account_status !== 'active' || inv.team_status === 'Inactive') {
@@ -1273,6 +1263,26 @@ async function handleApi(req, res, urlObj) {
 
     const isUnclaimedOnboarding = !inv.claimed_at || !inv.user_id;
     if (isUnclaimedOnboarding) {
+      if (inv.single_use && inv.used_at) {
+        logAuditEvent(db, {
+          actorIdentifier: inv.developer_code,
+          eventType: 'dev_qr_replay_blocked',
+          status: 'failure',
+          ...clientMeta,
+        });
+        return sendJson(res, 403, { error: 'This single-use onboarding QR invitation has already been consumed. Request a fresh invitation.' });
+      }
+
+      if (inv.expires_at && new Date(inv.expires_at).getTime() <= Date.now()) {
+        logAuditEvent(db, {
+          actorIdentifier: inv.developer_code,
+          eventType: 'dev_qr_expired',
+          status: 'failure',
+          ...clientMeta,
+        });
+        return sendJson(res, 403, { error: 'This onboarding QR invitation has expired.' });
+      }
+
       return sendJson(res, 200, {
         valid: true,
         mode: 'onboarding',
@@ -1297,7 +1307,8 @@ async function handleApi(req, res, urlObj) {
       maskedEmail: maskEmail(inv.email),
       teamName: inv.team_name || 'MERIDIAN Core Team',
       designation: inv.designation,
-      expiresAt: inv.expires_at,
+      expiresAt: inv.expires_at || null,
+      reusable: true,
       challengeRequired: true,
     });
   }
@@ -1350,7 +1361,13 @@ async function handleApi(req, res, urlObj) {
       WHERE i.token_hash = ?
     `).get(tokenHash);
 
-    if (!inv || inv.revoked_at || (inv.single_use && inv.used_at) || new Date(inv.expires_at).getTime() <= Date.now()) {
+    if (
+      !inv ||
+      inv.revoked_at ||
+      inv.deactivated_at ||
+      (inv.single_use && inv.used_at) ||
+      (inv.expires_at && new Date(inv.expires_at).getTime() <= Date.now())
+    ) {
       recordRateLimitHit(devClaimKey, DEV_AUTH_MAX_FAILURES, DEV_AUTH_WINDOW_MS);
       logAuditEvent(db, {
         actorIdentifier: inv?.developer_code || 'unknown',
@@ -1504,7 +1521,7 @@ async function handleApi(req, res, urlObj) {
       WHERE i.token_hash = ?
     `).get(tokenHash);
 
-    if (!inv || inv.revoked_at || (inv.single_use && inv.used_at) || new Date(inv.expires_at).getTime() <= Date.now()) {
+    if (!inv || inv.revoked_at || inv.deactivated_at) {
       recordRateLimitHit(devCompleteKey, DEV_AUTH_MAX_FAILURES, DEV_AUTH_WINDOW_MS);
       logAuditEvent(db, {
         actorIdentifier: inv?.developer_code || 'unknown',
@@ -1512,7 +1529,17 @@ async function handleApi(req, res, urlObj) {
         status: 'failure',
         ...clientMeta,
       });
-      return sendJson(res, 403, { error: 'Developer QR invitation is invalid, expired, revoked, or already used.' });
+      return sendJson(
+        res,
+        403,
+        {
+          error: inv?.revoked_at
+            ? 'This developer QR login has been revoked by an administrator.'
+            : inv?.deactivated_at
+              ? 'This developer QR login is currently deactivated by an administrator.'
+              : 'Developer QR invitation is invalid or unrecognized.',
+        }
+      );
     }
 
     if (inv.account_status !== 'active' || inv.team_status === 'Inactive' || !inv.user_id) {
@@ -1534,22 +1561,7 @@ async function handleApi(req, res, urlObj) {
     clearRateLimit(devCompleteKey);
 
     const now = new Date().toISOString();
-    db.exec('BEGIN');
-    try {
-      if (inv.single_use) {
-        const resUpdate = db
-          .prepare('UPDATE developer_invitations SET used_at = ? WHERE id = ? AND used_at IS NULL')
-          .run(now, inv.id);
-        if (resUpdate.changes === 0) {
-          throw new Error('ALREADY_USED');
-        }
-      }
-      db.prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?').run(now, now, inv.user_id);
-      db.exec('COMMIT');
-    } catch {
-      db.exec('ROLLBACK');
-      return sendJson(res, 403, { error: 'Invitation has already been consumed.' });
-    }
+    db.prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?').run(now, now, inv.user_id);
 
     const role = inv.is_admin || inv.is_super_admin || inv.is_founder ? 'admin' : 'developer';
     const rawSession = createSessionForUser(inv.user_id, role, req);
@@ -2143,7 +2155,7 @@ async function handleApi(req, res, urlObj) {
         teams = db.prepare('SELECT id, name, focus_area FROM developer_teams ORDER BY name ASC').all();
         invitations = db
           .prepare(`
-            SELECT i.id, i.developer_account_id, i.token_prefix, i.label, i.created_by, i.single_use, i.expires_at, i.used_at, i.revoked_at, i.created_at,
+            SELECT i.id, i.developer_account_id, i.token_prefix, i.label, i.created_by, i.single_use, i.expires_at, i.used_at, i.deactivated_at, i.revoked_at, i.created_at,
                    d.developer_code, d.full_name
             FROM developer_invitations i
             JOIN developer_accounts d ON d.id = i.developer_account_id
@@ -2264,22 +2276,27 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { error: 'Cannot issue QR invitation for an inactive member.' });
       }
 
+      const isClaimedDeveloper = Boolean(targetDev.claimed_at && targetDev.user_id);
       const ttlMinutes = Math.max(5, Math.min(10080, Number(body.ttlMinutes) || 15));
       const rawToken = generateOpaqueToken(32);
       const invId = `inv-${crypto.randomUUID()}`;
       const now = new Date();
-      const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000).toISOString();
+      const expiresAt = isClaimedDeveloper
+        ? null
+        : new Date(now.getTime() + ttlMinutes * 60 * 1000).toISOString();
+      const singleUse = isClaimedDeveloper ? 0 : 1;
 
       db.prepare(`
         INSERT INTO developer_invitations (id, developer_account_id, token_hash, token_prefix, label, created_by, single_use, expires_at, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         invId,
         targetDev.id,
         hashToken(rawToken),
         rawToken.slice(0, 8),
-        String(body.label || `Admin QR Invite (${ttlMinutes}m)`),
+        String(body.label || (isClaimedDeveloper ? 'Reusable Developer Login QR' : `Onboarding Invite (${ttlMinutes}m)`)),
         devAccount.developer_code,
+        singleUse,
         expiresAt,
         now.toISOString()
       );
@@ -2332,6 +2349,31 @@ async function handleApi(req, res, urlObj) {
         metadata: { invitationId: revokeMatch[1] },
       });
       return sendJson(res, 200, { revoked: true });
+    }
+
+    const invStatusMatch = pathname.match(/^\/api\/developer\/invitations\/([^/]+)\/status$/);
+    if (method === 'PATCH' && invStatusMatch) {
+      if (!isDevAdmin) {
+        return sendJson(res, 403, { error: 'Only MERIDIAN administrators can deactivate or reactivate QR codes.' });
+      }
+      const body = await readJsonBody(req);
+      const active = Boolean(body.active);
+      const now = new Date().toISOString();
+      const upd = db
+        .prepare('UPDATE developer_invitations SET deactivated_at = ? WHERE id = ? AND revoked_at IS NULL')
+        .run(active ? null : now, invStatusMatch[1]);
+      if (upd.changes === 0) {
+        return sendJson(res, 404, { error: 'Active QR invitation not found or already revoked.' });
+      }
+      logAuditEvent(db, {
+        userId,
+        actorIdentifier: devAccount.developer_code,
+        eventType: active ? 'dev_qr_invitation_reactivated' : 'dev_qr_invitation_deactivated',
+        status: 'success',
+        ...clientMeta,
+        metadata: { invitationId: invStatusMatch[1], active },
+      });
+      return sendJson(res, 200, { active, deactivatedAt: active ? null : now });
     }
   }
 

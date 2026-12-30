@@ -152,7 +152,8 @@ export interface QrInspectResponse {
   department?: string;
   responsibleDomain?: string;
   sessionYear?: string;
-  expiresAt: string;
+  expiresAt: string | null;
+  reusable?: boolean;
   challengeRequired: boolean;
 }
 
@@ -711,8 +712,9 @@ export interface DeveloperWorkspaceData {
       label: string;
       created_by: string;
       single_use: number;
-      expires_at: string;
+      expires_at: string | null;
       used_at: string | null;
+      deactivated_at?: string | null;
       revoked_at: string | null;
       created_at: string;
     }[];

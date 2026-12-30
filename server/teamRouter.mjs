@@ -92,20 +92,24 @@ function generateNextMemberId(db, { isFounderDesignation }) {
 }
 
 async function createQrInvitationForMember(db, req, actorDev, targetDev, ttlMinutes, label) {
+  const isClaimedDeveloper = Boolean(targetDev.claimed_at && targetDev.user_id);
   const safeTtl = Math.max(5, Math.min(10080, Number(ttlMinutes) || 1440));
   const rawToken = generateOpaqueToken(32);
   const invId = `inv-${crypto.randomUUID()}`;
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + safeTtl * 60 * 1000).toISOString();
+  const expiresAt = isClaimedDeveloper
+    ? null
+    : new Date(now.getTime() + safeTtl * 60 * 1000).toISOString();
+  const singleUse = isClaimedDeveloper ? 0 : 1;
   const safeLabel =
     String(label || '').trim() ||
-    (targetDev.claimed_at ? `Portal QR Login (${safeTtl}m)` : `Member Onboarding QR (${safeTtl}m)`);
+    (isClaimedDeveloper ? 'Reusable Developer Login QR' : `Member Onboarding QR (${safeTtl}m)`);
 
   db.prepare(`
     INSERT INTO developer_invitations (
       id, developer_account_id, token_hash, token_prefix, label, created_by, single_use, expires_at, created_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     invId,
     targetDev.id,
@@ -113,6 +117,7 @@ async function createQrInvitationForMember(db, req, actorDev, targetDev, ttlMinu
     rawToken.slice(0, 8),
     safeLabel,
     actorDev.developer_code,
+    singleUse,
     expiresAt,
     now.toISOString()
   );
@@ -134,7 +139,7 @@ async function createQrInvitationForMember(db, req, actorDev, targetDev, ttlMinu
       fullName: targetDev.full_name,
       tokenPrefix: rawToken.slice(0, 8),
       label: safeLabel,
-      singleUse: true,
+      singleUse: Boolean(singleUse),
       expiresAt,
       createdAt: now.toISOString(),
     },
@@ -258,7 +263,7 @@ export async function handleTeamAdminRoutes({
     const teams = db.prepare('SELECT id, name, focus_area FROM developer_teams ORDER BY name ASC').all();
     const invitations = db
       .prepare(`
-        SELECT i.id, i.developer_account_id, i.token_prefix, i.label, i.created_by, i.single_use, i.expires_at, i.used_at, i.revoked_at, i.created_at,
+        SELECT i.id, i.developer_account_id, i.token_prefix, i.label, i.created_by, i.single_use, i.expires_at, i.used_at, i.deactivated_at, i.revoked_at, i.created_at,
                d.developer_code, d.full_name
         FROM developer_invitations i
         JOIN developer_accounts d ON d.id = i.developer_account_id

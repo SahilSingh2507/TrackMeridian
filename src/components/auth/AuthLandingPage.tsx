@@ -923,7 +923,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                         <span>QR Invitation Scanner</span>
                       </div>
                       <span className="text-[11px] font-mono-tech text-[var(--text-muted)]">
-                        Single-Use Token
+                        QR + Passcode
                       </span>
                     </div>
 
@@ -1191,7 +1191,7 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
             </div>
 
             <div className="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[12px] text-[var(--text-muted)] leading-relaxed">
-              Developer invitations contain short-lived, single-use opaque tokens and require secondary identity verification. All access attempts are logged.
+              Developer QR login uses cryptographically random opaque tokens paired with secondary identity verification on every login. Onboarding QR invitations for unclaimed profiles remain single-use. All access attempts are logged.
             </div>
           </section>
         </div>

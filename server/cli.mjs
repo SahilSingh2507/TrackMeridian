@@ -16,28 +16,42 @@ async function main() {
       process.exit(1);
     }
 
+    const isClaimedDeveloper = Boolean(dev.claimed_at && dev.user_id);
     const rawToken = generateOpaqueToken(28);
     const invId = `inv-${crypto.randomUUID()}`;
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000).toISOString();
+    const expiresAt = isClaimedDeveloper
+      ? null
+      : new Date(now.getTime() + ttlMinutes * 60 * 1000).toISOString();
+    const singleUse = isClaimedDeveloper ? 0 : 1;
 
     db.prepare(`
       INSERT INTO developer_invitations (id, developer_account_id, token_hash, token_prefix, label, created_by, single_use, expires_at, created_at)
-      VALUES (?, ?, ?, ?, ?, 'CLI_ADMIN', 1, ?, ?)
-    `).run(invId, dev.id, hashToken(rawToken), rawToken.slice(0, 8), `CLI Invite (${ttlMinutes}m)`, expiresAt, now.toISOString());
+      VALUES (?, ?, ?, ?, ?, 'CLI_ADMIN', ?, ?, ?)
+    `).run(
+      invId,
+      dev.id,
+      hashToken(rawToken),
+      rawToken.slice(0, 8),
+      isClaimedDeveloper ? 'Reusable Developer Login QR (CLI)' : `CLI Invite (${ttlMinutes}m)`,
+      singleUse,
+      expiresAt,
+      now.toISOString()
+    );
 
     logAuditEvent(db, {
       actorIdentifier: 'CLI_ADMIN',
       eventType: 'dev_qr_invitation_issued',
       status: 'success',
-      metadata: { targetDeveloper: devCode, ttlMinutes },
+      metadata: { targetDeveloper: devCode, singleUse: Boolean(singleUse), ttlMinutes: isClaimedDeveloper ? null : ttlMinutes },
     });
 
     const url = `http://localhost:5173/?devToken=${rawToken}`;
     const ascii = await QRCode.toString(url, { type: 'terminal', small: true });
     console.log(`\nMERIDIAN Developer QR Invitation Issued`);
     console.log(`Developer: ${dev.full_name} (${dev.developer_code})`);
-    console.log(`Expires:   ${expiresAt}`);
+    console.log(`Mode:      ${isClaimedDeveloper ? 'Reusable Developer Login (until revoked/deactivated)' : `Single-use onboarding (${ttlMinutes}m)`}`);
+    if (expiresAt) console.log(`Expires:   ${expiresAt}`);
     console.log(`QR URL:    ${url}`);
     console.log(`Opaque Token: ${rawToken}\n`);
     console.log(ascii);

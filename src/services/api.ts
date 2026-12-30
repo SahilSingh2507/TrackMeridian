@@ -310,7 +310,7 @@ export const meridianApi = {
         developerCode: string;
         fullName: string;
         tokenPrefix: string;
-        expiresAt: string;
+        expiresAt: string | null;
       };
       qrPayload: string;
       qrDataUrl: string;
@@ -323,6 +323,15 @@ export const meridianApi = {
     request<{ revoked: boolean }>(`/api/developer/invitations/${invitationId}/revoke`, {
       method: 'POST',
     }),
+
+  setDeveloperInvitationStatus: (invitationId: string, active: boolean) =>
+    request<{ active: boolean; deactivatedAt: string | null }>(
+      `/api/developer/invitations/${encodeURIComponent(invitationId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ active }),
+      }
+    ),
 
   uploadTeamMemberPhoto: (dataUrl: string) =>
     request<{ photoUrl: string }>('/api/developer/admin/upload-photo', {
@@ -421,7 +430,7 @@ export const meridianApi = {
         tokenPrefix: string;
         label: string;
         singleUse: boolean;
-        expiresAt: string;
+        expiresAt: string | null;
         createdAt: string;
       };
       qrPayload: string;
@@ -441,7 +450,7 @@ export const meridianApi = {
         tokenPrefix: string;
         label: string;
         singleUse: boolean;
-        expiresAt: string;
+        expiresAt: string | null;
         createdAt: string;
       };
       qrPayload: string;
