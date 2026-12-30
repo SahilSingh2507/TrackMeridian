@@ -43,9 +43,13 @@ import {
   PracticeCatalogData,
   PracticeOverviewData,
   PracticeQuestion,
+  QrInspectResponse,
   SelectedAnswerPayload,
   SessionContext,
   SkillMetric,
+  TeamMemberRecord,
+  TeamStatus,
+  WorkingGrade,
   WorkspaceSummary,
 } from '../types/meridian';
 
@@ -72,6 +76,7 @@ const AUTH_PUBLIC_ENDPOINTS = new Set([
   '/api/auth/reset-password',
   '/api/dev-auth/inspect-qr',
   '/api/dev-auth/complete',
+  '/api/dev-auth/claim',
 ]);
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -181,15 +186,7 @@ export const meridianApi = {
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
 
   inspectDeveloperQr: (qrPayload: string) =>
-    request<{
-      valid: boolean;
-      developerCode: string;
-      maskedEmail: string;
-      teamName: string;
-      designation: string;
-      expiresAt: string;
-      challengeRequired: boolean;
-    }>('/api/dev-auth/inspect-qr', {
+    request<QrInspectResponse>('/api/dev-auth/inspect-qr', {
       method: 'POST',
       body: JSON.stringify({ qrPayload }),
     }),
@@ -198,6 +195,18 @@ export const meridianApi = {
     request<SessionContext>('/api/dev-auth/complete', {
       method: 'POST',
       body: JSON.stringify({ qrPayload, passcode }),
+    }),
+
+  claimDeveloperOnboardingQr: (payload: {
+    qrPayload: string;
+    memberId: string;
+    fullName: string;
+    email: string;
+    passcode: string;
+  }) =>
+    request<SessionContext>('/api/dev-auth/claim', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   uploadAvatar: (dataUrl: string) =>
@@ -313,6 +322,134 @@ export const meridianApi = {
   revokeDeveloperInvitation: (invitationId: string) =>
     request<{ revoked: boolean }>(`/api/developer/invitations/${invitationId}/revoke`, {
       method: 'POST',
+    }),
+
+  uploadTeamMemberPhoto: (dataUrl: string) =>
+    request<{ photoUrl: string }>('/api/developer/admin/upload-photo', {
+      method: 'POST',
+      body: JSON.stringify({ dataUrl }),
+    }),
+
+  getTeamMembersAdmin: (params?: { search?: string; status?: string; grade?: string; department?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.status && params.status !== 'All') qs.set('status', params.status);
+    if (params?.grade && params.grade !== 'All') qs.set('grade', params.grade);
+    if (params?.department && params.department !== 'All') qs.set('department', params.department);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{
+      members: TeamMemberRecord[];
+      teams: { id: string; name: string; focus_area: string }[];
+      invitations: NonNullable<DeveloperWorkspaceData['adminData']>['invitations'];
+      auditEvents: NonNullable<DeveloperWorkspaceData['adminData']>['auditEvents'];
+      callerCapabilities: { isAdmin: boolean; isSuperAdmin: boolean };
+    }>(`/api/developer/admin/members${suffix}`);
+  },
+
+  createTeamMember: (payload: {
+    fullName: string;
+    avatarUrl?: string;
+    designation: string;
+    responsibleDomain: string;
+    department: string;
+    sessionYear: string;
+    reportingSenior: string;
+    joiningDate: string;
+    teamStatus: TeamStatus;
+    workingGrade: WorkingGrade;
+    email?: string;
+    teamId?: string;
+    skills?: string[];
+    adminRole?: 'member' | 'admin' | 'super_admin';
+  }) =>
+    request<{ member: TeamMemberRecord }>('/api/developer/admin/members', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateTeamMember: (
+    id: string,
+    payload: {
+      fullName: string;
+      avatarUrl?: string;
+      designation: string;
+      responsibleDomain: string;
+      department: string;
+      sessionYear: string;
+      reportingSenior: string;
+      joiningDate: string;
+      teamStatus: TeamStatus;
+      workingGrade: WorkingGrade;
+      email?: string;
+      teamId?: string;
+      skills?: string[];
+    }
+  ) =>
+    request<{ member: TeamMemberRecord }>(`/api/developer/admin/members/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  setTeamMemberStatus: (id: string, teamStatus: TeamStatus) =>
+    request<{ member: TeamMemberRecord }>(
+      `/api/developer/admin/members/${encodeURIComponent(id)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ teamStatus }),
+      }
+    ),
+
+  setTeamMemberAuthorization: (
+    id: string,
+    payload: { isAdmin: boolean; isSuperAdmin?: boolean }
+  ) =>
+    request<{ member: TeamMemberRecord }>(
+      `/api/developer/admin/members/${encodeURIComponent(id)}/authorization`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  generateMemberQr: (id: string, payload?: { ttlMinutes?: number; label?: string }) =>
+    request<{
+      invitation: {
+        id: string;
+        developerAccountId: string;
+        developerCode: string;
+        fullName: string;
+        tokenPrefix: string;
+        label: string;
+        singleUse: boolean;
+        expiresAt: string;
+        createdAt: string;
+      };
+      qrPayload: string;
+      qrDataUrl: string;
+    }>(`/api/developer/admin/members/${encodeURIComponent(id)}/qr/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+
+  regenerateMemberQr: (id: string, payload?: { ttlMinutes?: number; label?: string }) =>
+    request<{
+      invitation: {
+        id: string;
+        developerAccountId: string;
+        developerCode: string;
+        fullName: string;
+        tokenPrefix: string;
+        label: string;
+        singleUse: boolean;
+        expiresAt: string;
+        createdAt: string;
+      };
+      qrPayload: string;
+      qrDataUrl: string;
+      revokedPreviousCount: number;
+    }>(`/api/developer/admin/members/${encodeURIComponent(id)}/qr/regenerate`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
     }),
 
   getSkills: () => request<{ skills: SkillMetric[] }>('/api/skills'),

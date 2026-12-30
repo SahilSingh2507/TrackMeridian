@@ -20,7 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ApiError, meridianApi } from '../../services/api';
-import { MeridianPreferences, SessionContext } from '../../types/meridian';
+import { MeridianPreferences, QrInspectResponse, SessionContext } from '../../types/meridian';
 import { MeridianLogo } from '../ui/MeridianLogo';
 import { StateBanner } from '../ui/Primitives';
 import { meridianAudio } from '../../audio/meridianAudio';
@@ -111,14 +111,12 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
   // Option B — MERIDIAN DEVELOPERS QR state
   const [qrPayload, setQrPayload] = useState(initialDevToken);
   const [cameraActive, setCameraActive] = useState(false);
-  const [devInspectInfo, setDevInspectInfo] = useState<{
-    developerCode: string;
-    maskedEmail: string;
-    teamName: string;
-    designation: string;
-    expiresAt: string;
-  } | null>(null);
+  const [devInspectInfo, setDevInspectInfo] = useState<QrInspectResponse | null>(null);
   const [devPasscode, setDevPasscode] = useState('');
+  const [onboardMemberId, setOnboardMemberId] = useState('');
+  const [onboardFullName, setOnboardFullName] = useState('');
+  const [onboardEmail, setOnboardEmail] = useState('');
+  const [onboardConfirmPasscode, setOnboardConfirmPasscode] = useState('');
   const [devBusy, setDevBusy] = useState(false);
   const [devError, setDevError] = useState('');
 
@@ -373,6 +371,35 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
       onAuthenticated(ctx);
     } catch (err) {
       setDevError(err instanceof Error ? err.message : 'Developer verification failed.');
+    } finally {
+      setDevBusy(false);
+    }
+  };
+
+  const handleClaimOnboarding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDevError('');
+    const pwErr = validatePasswordClient(devPasscode);
+    if (pwErr) {
+      setDevError(pwErr);
+      return;
+    }
+    if (devPasscode !== onboardConfirmPasscode) {
+      setDevError('Access passcodes do not match.');
+      return;
+    }
+    setDevBusy(true);
+    try {
+      const ctx = await meridianApi.claimDeveloperOnboardingQr({
+        qrPayload,
+        memberId: onboardMemberId.trim().toUpperCase(),
+        fullName: onboardFullName.trim(),
+        email: onboardEmail.trim().toLowerCase(),
+        passcode: devPasscode,
+      });
+      onAuthenticated(ctx);
+    } catch (err) {
+      setDevError(err instanceof Error ? err.message : 'Member onboarding verification failed.');
     } finally {
       setDevBusy(false);
     }
@@ -968,6 +995,135 @@ export const AuthLandingPage: React.FC<AuthLandingPageProps> = ({
                     </div>
                   </div>
                 </div>
+              ) : devInspectInfo.mode === 'onboarding' ? (
+                <form onSubmit={handleClaimOnboarding} className="space-y-3.5">
+                  <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--accent-olive)]/40 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11.5px]">
+                      <span className="font-mono-tech font-semibold text-[var(--accent-olive-strong)]">
+                        {devInspectInfo.maskedMemberId}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success)] font-medium">
+                        Onboarding Token Verified
+                      </span>
+                    </div>
+                    <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                      {devInspectInfo.designation} · {devInspectInfo.department}
+                    </div>
+                    <div className="text-[12px] text-[var(--text-muted)]">
+                      Domain: {devInspectInfo.responsibleDomain} · Session: {devInspectInfo.sessionYear}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">
+                      Assigned Identity Hint: <span className="font-mono-tech">{devInspectInfo.maskedName}</span>
+                      {devInspectInfo.maskedEmail ? ` · ${devInspectInfo.maskedEmail}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label htmlFor="onboard-member-id" className="block text-[12px] font-medium text-[var(--text-secondary)]">
+                        Verify Member ID
+                      </label>
+                      <input
+                        id="onboard-member-id"
+                        type="text"
+                        required
+                        autoFocus
+                        value={onboardMemberId}
+                        onChange={(e) => setOnboardMemberId(e.target.value)}
+                        placeholder="e.g. MER-FOUNDER-001"
+                        className="w-full px-3.5 py-2 rounded-xl text-[13.5px] font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="onboard-full-name" className="block text-[12px] font-medium text-[var(--text-secondary)]">
+                        Verify Full Name
+                      </label>
+                      <input
+                        id="onboard-full-name"
+                        type="text"
+                        required
+                        value={onboardFullName}
+                        onChange={(e) => setOnboardFullName(e.target.value)}
+                        placeholder="Enter your full name"
+                        className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="onboard-email" className="block text-[12px] font-medium text-[var(--text-secondary)]">
+                      {devInspectInfo.hasAssignedEmail ? 'Confirm Assigned Email' : 'Your Official / Institutional Email'}
+                    </label>
+                    <input
+                      id="onboard-email"
+                      type="email"
+                      required
+                      value={onboardEmail}
+                      onChange={(e) => setOnboardEmail(e.target.value)}
+                      placeholder={devInspectInfo.maskedEmail || 'name@srmist.edu.in or name@meridian.dev'}
+                      className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label htmlFor="onboard-passcode" className="block text-[12px] font-medium text-[var(--text-secondary)]">
+                        Set Access Passcode
+                      </label>
+                      <input
+                        id="onboard-passcode"
+                        type="password"
+                        required
+                        minLength={8}
+                        value={devPasscode}
+                        onChange={(e) => setDevPasscode(e.target.value)}
+                        placeholder="Min 8 chars (letters + number)"
+                        className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="onboard-confirm-passcode" className="block text-[12px] font-medium text-[var(--text-secondary)]">
+                        Confirm Passcode
+                      </label>
+                      <input
+                        id="onboard-confirm-passcode"
+                        type="password"
+                        required
+                        minLength={8}
+                        value={onboardConfirmPasscode}
+                        onChange={(e) => setOnboardConfirmPasscode(e.target.value)}
+                        placeholder="Re-enter passcode"
+                        className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDevInspectInfo(null);
+                        setDevPasscode('');
+                        setOnboardConfirmPasscode('');
+                        setOnboardMemberId('');
+                        setOnboardFullName('');
+                        setOnboardEmail('');
+                        setDevError('');
+                      }}
+                      className="px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={devBusy || !onboardMemberId.trim() || !onboardFullName.trim() || !onboardEmail.trim() || !devPasscode.trim()}
+                      className="flex-1 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {devBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>{devBusy ? 'Claiming Profile...' : 'Verify Identity & Claim Profile'}</span>
+                    </button>
+                  </div>
+                </form>
               ) : (
                 <form onSubmit={handleCompleteDevAuth} className="space-y-4">
                   <div className="p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--accent-olive)]/40 space-y-2">

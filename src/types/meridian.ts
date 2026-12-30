@@ -76,6 +76,9 @@ export interface DeveloperContribution {
   module: string;
 }
 
+export type WorkingGrade = 'S' | 'A' | 'B' | 'C' | 'D';
+export type TeamStatus = 'Active' | 'Onboarding' | 'Inactive' | 'On Leave';
+
 export interface DeveloperProfile {
   id: string;
   developerCode: string;
@@ -85,6 +88,11 @@ export interface DeveloperProfile {
   department: string;
   branch: string;
   academicYear: string;
+  responsibleDomain: string;
+  sessionYear: string;
+  reportingSenior: string;
+  workingGrade: WorkingGrade;
+  teamStatus: TeamStatus;
   teamId: string;
   teamName: string;
   teamDescription: string;
@@ -93,10 +101,59 @@ export interface DeveloperProfile {
   teamLead: string;
   designation: string;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
+  isFounder: boolean;
+  claimedAt: string | null;
   skills: string[];
   joiningDate: string;
   contributionHistory: DeveloperContribution[];
   accountStatus: string;
+}
+
+export interface TeamMemberRecord {
+  id: string;
+  userId: string | null;
+  developerCode: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string;
+  designation: string;
+  responsibleDomain: string;
+  department: string;
+  sessionYear: string;
+  reportingSenior: string;
+  joiningDate: string;
+  teamStatus: TeamStatus;
+  workingGrade: WorkingGrade;
+  teamId: string;
+  teamName: string;
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  isFounder: boolean;
+  skills: string[];
+  accountStatus: string;
+  claimedAt: string | null;
+  isClaimed: boolean;
+  createdAt: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface QrInspectResponse {
+  valid: boolean;
+  mode: 'onboarding' | 'login';
+  developerCode?: string;
+  maskedMemberId?: string;
+  maskedName?: string;
+  maskedEmail: string | null;
+  hasAssignedEmail?: boolean;
+  teamName: string;
+  designation: string;
+  department?: string;
+  responsibleDomain?: string;
+  sessionYear?: string;
+  expiresAt: string;
+  challengeRequired: boolean;
 }
 
 export interface SessionContext {
@@ -643,17 +700,11 @@ export interface DeveloperWorkspaceData {
     createdAt: string;
   }[];
   adminData: {
-    allDevelopers: {
-      id: string;
-      developerCode: string;
-      fullName: string;
-      designation: string;
-      email: string;
-      teamId: string;
-      accountStatus: string;
-    }[];
+    allDevelopers: TeamMemberRecord[];
+    teams: { id: string; name: string; focus_area: string }[];
     invitations: {
       id: string;
+      developer_account_id?: string;
       developer_code: string;
       full_name: string;
       token_prefix: string;
@@ -670,8 +721,10 @@ export interface DeveloperWorkspaceData {
       actor_identifier: string;
       event_type: string;
       status: string;
+      metadata?: Record<string, unknown>;
       created_at: string;
     }[];
+    isSuperAdmin: boolean;
   } | null;
 }
 

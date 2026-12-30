@@ -52,7 +52,7 @@ function loadPreferences(): MeridianPreferences {
 function getInitialDevToken(): string {
   try {
     const params = new URLSearchParams(window.location.search);
-    return params.get('devToken') || '';
+    return params.get('devToken') || params.get('onboardToken') || params.get('token') || '';
   } catch {
     return '';
   }
@@ -73,7 +73,7 @@ export const App: React.FC = () => {
   const [editingProfile, setEditingProfile] = useState<boolean>(false);
   const [activeModule, setActiveModule] = useState<ModuleId>('home');
   const [selectedIndustryRoleId, setSelectedIndustryRoleId] = useState<string>('');
-  const [initialDevToken] = useState<string>(getInitialDevToken);
+  const [initialDevToken, setInitialDevToken] = useState<string>(getInitialDevToken);
   const [authNotice, setAuthNotice] = useState<string>('');
 
   // Background preload session & career taxonomy during launch animation
@@ -154,7 +154,11 @@ export const App: React.FC = () => {
       setActiveModule('home');
     }
     // Clean URL devToken param if present
-    if (window.location.search.includes('devToken=')) {
+    setInitialDevToken('');
+    if (
+      window.location.search.includes('devToken=') ||
+      window.location.search.includes('onboardToken=')
+    ) {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
@@ -331,6 +335,32 @@ export const App: React.FC = () => {
               onEditProfile={() => setEditingProfile(true)}
               onLogout={() => void handleLogout()}
             >
+              {initialDevToken && (
+                <div className="mb-5 rounded-2xl border border-[var(--accent-olive)]/40 bg-[var(--accent-olive-soft)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-[13px] text-[var(--text-primary)]">
+                    <strong>QR Onboarding / Developer Token Detected:</strong> Sign out of the current session to inspect and claim this QR invitation.
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleLogout()}
+                      className="px-3.5 py-1.5 rounded-xl text-[12.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
+                    >
+                      Open QR Onboarding
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInitialDevToken('');
+                        window.history.replaceState({}, '', window.location.pathname);
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-[12.5px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
               <div key={activeModule} className={preferences.reducedMotionOverride ? '' : 'm-module-enter'}>
                 {renderActiveModule()}
               </div>

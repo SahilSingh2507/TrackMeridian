@@ -136,22 +136,32 @@ function createSchema(db) {
       id TEXT PRIMARY KEY,
       user_id TEXT UNIQUE REFERENCES users(id) ON DELETE SET NULL,
       developer_code TEXT NOT NULL UNIQUE,
-      email TEXT NOT NULL UNIQUE,
+      email TEXT UNIQUE,
       full_name TEXT NOT NULL,
       avatar_url TEXT NOT NULL DEFAULT '',
       department TEXT NOT NULL,
-      branch TEXT NOT NULL,
-      academic_year TEXT NOT NULL,
+      branch TEXT NOT NULL DEFAULT '',
+      academic_year TEXT NOT NULL DEFAULT '',
+      responsible_domain TEXT NOT NULL DEFAULT '',
+      session_year TEXT NOT NULL DEFAULT '',
+      reporting_senior TEXT NOT NULL DEFAULT 'None',
+      working_grade TEXT NOT NULL DEFAULT 'B' CHECK(working_grade IN ('S', 'A', 'B', 'C', 'D')),
+      team_status TEXT NOT NULL DEFAULT 'Active' CHECK(team_status IN ('Active', 'Onboarding', 'Inactive', 'On Leave')),
       team_id TEXT NOT NULL REFERENCES developer_teams(id),
-      team_lead TEXT NOT NULL,
+      team_lead TEXT NOT NULL DEFAULT 'None',
       designation TEXT NOT NULL,
       is_admin INTEGER NOT NULL DEFAULT 0,
-      passcode_hash TEXT NOT NULL,
+      is_super_admin INTEGER NOT NULL DEFAULT 0,
+      is_founder INTEGER NOT NULL DEFAULT 0,
+      passcode_hash TEXT NOT NULL DEFAULT '',
       skills_json TEXT NOT NULL DEFAULT '[]',
       joining_date TEXT NOT NULL,
       contribution_history_json TEXT NOT NULL DEFAULT '[]',
       account_status TEXT NOT NULL DEFAULT 'active' CHECK(account_status IN ('active', 'suspended')),
-      created_at TEXT NOT NULL
+      claimed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT '',
+      updated_by TEXT NOT NULL DEFAULT ''
     );
 
     CREATE TABLE IF NOT EXISTS developer_invitations (
@@ -903,6 +913,102 @@ function runMigrations(db) {
   addConnCol('verified_email', "TEXT NOT NULL DEFAULT ''");
   addConnCol('source_attribution', "TEXT NOT NULL DEFAULT 'User Added'");
   addConnCol('last_verified_at', "TEXT NOT NULL DEFAULT ''");
+
+  const devTableInfo = db.prepare('PRAGMA table_info(developer_accounts)').all();
+  const emailCol = devTableInfo.find((c) => c.name === 'email');
+  if (emailCol && emailCol.notnull === 1) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    db.exec('BEGIN;');
+    try {
+      db.exec(`
+        CREATE TABLE developer_accounts_migrated (
+          id TEXT PRIMARY KEY,
+          user_id TEXT UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+          developer_code TEXT NOT NULL UNIQUE,
+          email TEXT UNIQUE,
+          full_name TEXT NOT NULL,
+          avatar_url TEXT NOT NULL DEFAULT '',
+          department TEXT NOT NULL,
+          branch TEXT NOT NULL DEFAULT '',
+          academic_year TEXT NOT NULL DEFAULT '',
+          responsible_domain TEXT NOT NULL DEFAULT '',
+          session_year TEXT NOT NULL DEFAULT '',
+          reporting_senior TEXT NOT NULL DEFAULT 'None',
+          working_grade TEXT NOT NULL DEFAULT 'B' CHECK(working_grade IN ('S', 'A', 'B', 'C', 'D')),
+          team_status TEXT NOT NULL DEFAULT 'Active' CHECK(team_status IN ('Active', 'Onboarding', 'Inactive', 'On Leave')),
+          team_id TEXT NOT NULL REFERENCES developer_teams(id),
+          team_lead TEXT NOT NULL DEFAULT 'None',
+          designation TEXT NOT NULL,
+          is_admin INTEGER NOT NULL DEFAULT 0,
+          is_super_admin INTEGER NOT NULL DEFAULT 0,
+          is_founder INTEGER NOT NULL DEFAULT 0,
+          passcode_hash TEXT NOT NULL DEFAULT '',
+          skills_json TEXT NOT NULL DEFAULT '[]',
+          joining_date TEXT NOT NULL,
+          contribution_history_json TEXT NOT NULL DEFAULT '[]',
+          account_status TEXT NOT NULL DEFAULT 'active' CHECK(account_status IN ('active', 'suspended')),
+          claimed_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL DEFAULT '',
+          updated_by TEXT NOT NULL DEFAULT ''
+        );
+
+        INSERT INTO developer_accounts_migrated (
+          id, user_id, developer_code, email, full_name, avatar_url,
+          department, branch, academic_year,
+          responsible_domain, session_year, reporting_senior, working_grade, team_status,
+          team_id, team_lead, designation, is_admin, is_super_admin, is_founder,
+          passcode_hash, skills_json, joining_date, contribution_history_json,
+          account_status, claimed_at, created_at, updated_at, updated_by
+        )
+        SELECT
+          id, user_id, developer_code, email, full_name, avatar_url,
+          department, branch, academic_year,
+          branch, academic_year,
+          CASE WHEN team_lead = '' THEN 'None' ELSE team_lead END,
+          CASE WHEN is_admin = 1 THEN 'A' ELSE 'B' END,
+          CASE WHEN account_status = 'active' THEN 'Active' ELSE 'Inactive' END,
+          team_id, team_lead, designation, is_admin, 0, 0,
+          passcode_hash, skills_json, joining_date, contribution_history_json,
+          account_status,
+          CASE WHEN user_id IS NOT NULL THEN created_at ELSE NULL END,
+          created_at, created_at, 'SYSTEM_MIGRATION'
+        FROM developer_accounts;
+
+        DROP TABLE developer_accounts;
+        ALTER TABLE developer_accounts_migrated RENAME TO developer_accounts;
+      `);
+      db.exec('COMMIT;');
+    } catch (err) {
+      db.exec('ROLLBACK;');
+      throw err;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  } else {
+    const devCols = devTableInfo.map((c) => c.name);
+    const addDevCol = (name, def) => {
+      if (!devCols.includes(name)) {
+        db.exec(`ALTER TABLE developer_accounts ADD COLUMN ${name} ${def};`);
+      }
+    };
+    addDevCol('responsible_domain', "TEXT NOT NULL DEFAULT ''");
+    addDevCol('session_year', "TEXT NOT NULL DEFAULT ''");
+    addDevCol('reporting_senior', "TEXT NOT NULL DEFAULT 'None'");
+    addDevCol('working_grade', "TEXT NOT NULL DEFAULT 'B'");
+    addDevCol('team_status', "TEXT NOT NULL DEFAULT 'Active'");
+    addDevCol('is_super_admin', 'INTEGER NOT NULL DEFAULT 0');
+    addDevCol('is_founder', 'INTEGER NOT NULL DEFAULT 0');
+    addDevCol('claimed_at', 'TEXT');
+    addDevCol('updated_at', "TEXT NOT NULL DEFAULT ''");
+    addDevCol('updated_by', "TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Ensure a bootstrap Super Admin exists when none is set yet
+  const superCnt = db.prepare('SELECT COUNT(*) AS cnt FROM developer_accounts WHERE is_super_admin = 1').get();
+  if (superCnt.cnt === 0) {
+    db.prepare("UPDATE developer_accounts SET is_super_admin = 1 WHERE developer_code = 'MRD-DEV-001'").run();
+  }
 }
 
 function seedSystemData(db) {
@@ -1025,6 +1131,8 @@ function seedSystemData(db) {
         teamLead: 'Rohan Kulkarni (Lead)',
         designation: 'Platform Lead & Security Architect',
         isAdmin: 1,
+        isSuperAdmin: 1,
+        workingGrade: 'A',
         passcode: 'MRD-SEC-2026',
         skills: ['Node.js', 'SQLite', 'Applied Cryptography', 'Auth & RBAC', 'TypeScript'],
         joiningDate: '2025-08-14',
@@ -1047,6 +1155,8 @@ function seedSystemData(db) {
         teamLead: 'Ananya Subramanian (Lead)',
         designation: 'Experience & Roadmap Systems Lead',
         isAdmin: 1,
+        isSuperAdmin: 0,
+        workingGrade: 'A',
         passcode: 'MRD-UIX-2026',
         skills: ['React 19', 'TypeScript', 'Three.js', 'Design Systems', 'Career Taxonomy'],
         joiningDate: '2025-09-02',
@@ -1069,6 +1179,8 @@ function seedSystemData(db) {
         teamLead: 'Rohan Kulkarni',
         designation: 'Systems & Telemetry Contributor',
         isAdmin: 0,
+        isSuperAdmin: 0,
+        workingGrade: 'B',
         passcode: 'MRD-SYS-2026',
         skills: ['C++', 'Embedded Linux', 'Python', 'API Testing', 'Observability'],
         joiningDate: '2026-01-19',
@@ -1094,10 +1206,12 @@ function seedSystemData(db) {
     const insertDev = db.prepare(`
       INSERT INTO developer_accounts (
         id, user_id, developer_code, email, full_name, avatar_url,
-        department, branch, academic_year, team_id, team_lead,
-        designation, is_admin, passcode_hash, skills_json, joining_date,
-        contribution_history_json, account_status, created_at
-      ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+        department, branch, academic_year,
+        responsible_domain, session_year, reporting_senior, working_grade, team_status,
+        team_id, team_lead,
+        designation, is_admin, is_super_admin, is_founder, passcode_hash, skills_json, joining_date,
+        contribution_history_json, account_status, claimed_at, created_at, updated_at, updated_by
+      ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'Active', ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'active', ?, ?, ?, 'SYSTEM_SEED')
     `);
 
     for (const d of seededDevs) {
@@ -1114,14 +1228,21 @@ function seedSystemData(db) {
         d.department,
         d.branch,
         d.academicYear,
+        d.branch,
+        d.academicYear,
+        d.teamLead,
+        d.workingGrade || 'B',
         d.teamId,
         d.teamLead,
         d.designation,
         d.isAdmin,
+        d.isSuperAdmin || 0,
         pwHash,
         JSON.stringify(d.skills),
         d.joiningDate,
         JSON.stringify(d.contributions),
+        now,
+        now,
         now
       );
     }

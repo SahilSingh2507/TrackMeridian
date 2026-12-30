@@ -23,6 +23,7 @@ import {
 import { generatePersonalizedRoadmap, searchCareerSpecializations } from './roadmapGenerator.mjs';
 import { handleIndustryRoadmapRoutes } from './industryRoadmapRouter.mjs';
 import { handleConnectRoutes } from './connectRouter.mjs';
+import { formatTeamMemberRow, handleTeamAdminRoutes } from './teamRouter.mjs';
 import { getPassportActivityReport } from './activityTracker.mjs';
 import { PRACTICE_QUESTION_BANK } from './practiceBank.mjs';
 import { PLACEMENT_SIMULATION_PRESETS } from './banks/aptitudeQuestions.mjs';
@@ -330,12 +331,17 @@ function buildUserContext(userId) {
     ? {
         id: devRow.id,
         developerCode: devRow.developer_code,
-        email: devRow.email,
+        email: devRow.email || '',
         fullName: devRow.full_name,
         avatarUrl: devRow.avatar_url || profile?.avatarUrl || '',
         department: devRow.department,
         branch: devRow.branch,
         academicYear: devRow.academic_year,
+        responsibleDomain: devRow.responsible_domain || devRow.branch || '',
+        sessionYear: devRow.session_year || devRow.academic_year || '',
+        reportingSenior: devRow.reporting_senior || devRow.team_lead || 'None',
+        workingGrade: devRow.working_grade || 'B',
+        teamStatus: devRow.team_status || (devRow.account_status === 'active' ? 'Active' : 'Inactive'),
         teamId: devRow.team_id,
         teamName: devRow.team_name,
         teamDescription: devRow.team_description,
@@ -343,7 +349,10 @@ function buildUserContext(userId) {
         teamResponsibilities: safeJsonParse(devRow.responsibilities_json, []),
         teamLead: devRow.team_lead,
         designation: devRow.designation,
-        isAdmin: Boolean(devRow.is_admin),
+        isAdmin: Boolean(devRow.is_admin || devRow.is_super_admin || devRow.is_founder),
+        isSuperAdmin: Boolean(devRow.is_super_admin || devRow.is_founder),
+        isFounder: Boolean(devRow.is_founder),
+        claimedAt: devRow.claimed_at || null,
         skills: safeJsonParse(devRow.skills_json, []),
         joiningDate: devRow.joining_date,
         contributionHistory: safeJsonParse(devRow.contribution_history_json, []),
@@ -373,7 +382,7 @@ function buildUserContext(userId) {
 function extractQrToken(rawPayload) {
   const input = String(rawPayload || '').trim();
   if (!input) return '';
-  if (input.includes('token=')) {
+  if (input.includes('token=') || input.includes('devToken=') || input.includes('onboardToken=')) {
     try {
       const normalized = input.startsWith('meridian://')
         ? input.replace('meridian://', 'https://meridian.local/')
@@ -381,16 +390,35 @@ function extractQrToken(rawPayload) {
           ? input
           : `https://meridian.local/?${input}`;
       const u = new URL(normalized);
-      return u.searchParams.get('token') || u.searchParams.get('devToken') || '';
+      return u.searchParams.get('token') || u.searchParams.get('devToken') || u.searchParams.get('onboardToken') || '';
     } catch {
       // Fall through to regex extraction
     }
   }
-  if (input.includes('devToken=')) {
-    const match = input.match(/devToken=([A-Za-z0-9_-]+)/);
+  if (input.includes('devToken=') || input.includes('onboardToken=')) {
+    const match = input.match(/(?:devToken|onboardToken)=([A-Za-z0-9_-]+)/);
     if (match) return match[1];
   }
   return input;
+}
+
+function maskPersonName(name) {
+  return String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => `${part[0]}${'*'.repeat(Math.max(2, part.length - 1))}`)
+    .join(' ');
+}
+
+function maskMemberCode(code) {
+  const s = String(code || '').trim();
+  if (s.length <= 6) return '***';
+  return `${s.slice(0, 4)}***${s.slice(-3)}`;
+}
+
+function normalizeIdentityName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function formatRoadmapRow(roadmapRow) {
@@ -1190,10 +1218,12 @@ async function handleApi(req, res, urlObj) {
 
     const tokenHash = hashToken(token);
     const inv = db.prepare(`
-      SELECT i.*, d.developer_code, d.email, d.designation, d.account_status, t.name AS team_name
+      SELECT i.*, d.developer_code, d.email, d.full_name, d.designation, d.department,
+             d.responsible_domain, d.branch, d.session_year, d.academic_year,
+             d.team_status, d.account_status, d.claimed_at, d.user_id, t.name AS team_name
       FROM developer_invitations i
       JOIN developer_accounts d ON d.id = i.developer_account_id
-      JOIN developer_teams t ON t.id = d.team_id
+      LEFT JOIN developer_teams t ON t.id = d.team_id
       WHERE i.token_hash = ?
     `).get(tokenHash);
 
@@ -1237,22 +1267,211 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 403, { error: 'This developer QR invitation has expired.' });
     }
 
-    if (inv.account_status !== 'active') {
-      return sendJson(res, 403, { error: 'Developer account is currently suspended.' });
+    if (inv.account_status !== 'active' || inv.team_status === 'Inactive') {
+      return sendJson(res, 403, { error: 'Member profile is currently inactive or suspended.' });
+    }
+
+    const isUnclaimedOnboarding = !inv.claimed_at || !inv.user_id;
+    if (isUnclaimedOnboarding) {
+      return sendJson(res, 200, {
+        valid: true,
+        mode: 'onboarding',
+        maskedMemberId: maskMemberCode(inv.developer_code),
+        maskedName: maskPersonName(inv.full_name),
+        maskedEmail: inv.email ? maskEmail(inv.email) : null,
+        hasAssignedEmail: Boolean(inv.email),
+        teamName: inv.team_name || 'MERIDIAN Core Team',
+        designation: inv.designation,
+        department: inv.department,
+        responsibleDomain: inv.responsible_domain || inv.branch || '',
+        sessionYear: inv.session_year || inv.academic_year || '',
+        expiresAt: inv.expires_at,
+        challengeRequired: true,
+      });
     }
 
     return sendJson(res, 200, {
       valid: true,
+      mode: 'login',
       developerCode: inv.developer_code,
       maskedEmail: maskEmail(inv.email),
-      teamName: inv.team_name,
+      teamName: inv.team_name || 'MERIDIAN Core Team',
       designation: inv.designation,
       expiresAt: inv.expires_at,
       challengeRequired: true,
     });
   }
 
-  // Developer QR Step 2: Secondary Passcode Verification & Session Issuance
+  // Member QR Onboarding: Verify Identity, Claim Pre-Created Profile & Issue Session
+  if (method === 'POST' && pathname === '/api/dev-auth/claim') {
+    const devClaimKey = `dev_qr_complete:${clientMeta.ipAddress || 'unknown'}`;
+    const devLimit = checkRateLimit(devClaimKey, DEV_AUTH_MAX_FAILURES, DEV_AUTH_WINDOW_MS);
+    if (!devLimit.allowed) {
+      return sendJson(
+        res,
+        429,
+        {
+          error: `Too many onboarding verification attempts. Please wait ${devLimit.retryAfterSeconds}s and try again.`,
+          retryAfterSeconds: devLimit.retryAfterSeconds,
+        },
+        { 'Retry-After': String(devLimit.retryAfterSeconds) }
+      );
+    }
+
+    const body = await readJsonBody(req);
+    const token = extractQrToken(body.qrPayload);
+    const memberIdInput = String(body.memberId || '').trim().toUpperCase();
+    const fullNameInput = String(body.fullName || '').trim();
+    const emailInput = String(body.email || '').trim().toLowerCase();
+    const passcode = String(body.passcode || '').trim();
+
+    if (!token || !memberIdInput || !fullNameInput || !emailInput || !passcode) {
+      return sendJson(res, 400, {
+        error: 'Member ID, Full Name, Email, and an Access Passcode are required to claim your profile.',
+      });
+    }
+
+    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(emailInput)) {
+      return sendJson(res, 400, { error: 'Please enter a valid email address.' });
+    }
+
+    const pwCheck = validatePasswordStrength(passcode);
+    if (!pwCheck.valid) {
+      return sendJson(res, 400, { error: pwCheck.reason });
+    }
+
+    const tokenHash = hashToken(token);
+    const inv = db.prepare(`
+      SELECT i.*, d.id AS dev_id, d.user_id, d.developer_code, d.email, d.full_name, d.avatar_url,
+             d.designation, d.responsible_domain, d.branch, d.is_admin, d.is_super_admin, d.is_founder,
+             d.account_status, d.team_status, d.claimed_at
+      FROM developer_invitations i
+      JOIN developer_accounts d ON d.id = i.developer_account_id
+      WHERE i.token_hash = ?
+    `).get(tokenHash);
+
+    if (!inv || inv.revoked_at || (inv.single_use && inv.used_at) || new Date(inv.expires_at).getTime() <= Date.now()) {
+      recordRateLimitHit(devClaimKey, DEV_AUTH_MAX_FAILURES, DEV_AUTH_WINDOW_MS);
+      logAuditEvent(db, {
+        actorIdentifier: inv?.developer_code || 'unknown',
+        eventType: 'dev_onboarding_rejected',
+        status: 'failure',
+        ...clientMeta,
+      });
+      return sendJson(res, 403, { error: 'Onboarding QR invitation is invalid, expired, revoked, or already used.' });
+    }
+
+    if (inv.account_status !== 'active' || inv.team_status === 'Inactive') {
+      return sendJson(res, 403, { error: 'This member profile is inactive or suspended.' });
+    }
+
+    if (inv.claimed_at && inv.user_id) {
+      return sendJson(res, 409, { error: 'This team profile has already been claimed. Use QR login instead.' });
+    }
+
+    const idMatches = memberIdInput === String(inv.developer_code || '').toUpperCase();
+    const nameMatches = normalizeIdentityName(fullNameInput) === normalizeIdentityName(inv.full_name);
+    const emailMatches = !inv.email || emailInput === String(inv.email).toLowerCase();
+
+    if (!idMatches || !nameMatches || !emailMatches) {
+      recordRateLimitHit(devClaimKey, DEV_AUTH_MAX_FAILURES, DEV_AUTH_WINDOW_MS);
+      logAuditEvent(db, {
+        actorIdentifier: inv.developer_code,
+        eventType: 'dev_onboarding_identity_mismatch',
+        status: 'failure',
+        ...clientMeta,
+        metadata: { idMatches, nameMatches, emailMatches },
+      });
+      return sendJson(res, 401, {
+        error: 'Identity verification failed. Confirm your assigned Member ID, Full Name, and Email match your profile.',
+      });
+    }
+
+    const existingUser = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(emailInput);
+    if (existingUser) {
+      return sendJson(res, 409, {
+        error: 'This email address is already registered to another MERIDIAN account.',
+      });
+    }
+
+    clearRateLimit(devClaimKey);
+
+    const now = new Date().toISOString();
+    const newUserId = `usr-${crypto.randomUUID()}`;
+    const role = inv.is_admin || inv.is_super_admin || inv.is_founder ? 'admin' : 'developer';
+    const passcodeHash = hashPassword(passcode);
+
+    db.exec('BEGIN');
+    try {
+      if (inv.single_use) {
+        const resUpdate = db
+          .prepare('UPDATE developer_invitations SET used_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL')
+          .run(now, inv.id);
+        if (resUpdate.changes === 0) {
+          throw new Error('ALREADY_USED');
+        }
+      }
+
+      db.prepare(`
+        INSERT INTO users (id, email, password_hash, role, is_srm_verified, email_verified, account_status, created_at, updated_at, last_login_at)
+        VALUES (?, ?, ?, ?, 1, 1, 'active', ?, ?, ?)
+      `).run(newUserId, emailInput, passcodeHash, role, now, now, now);
+
+      db.prepare(`
+        INSERT INTO user_profiles (user_id, full_name, avatar_url, headline, location, availability, passport_slug, profile_completed, updated_at)
+        VALUES (?, ?, ?, ?, 'MERIDIAN Team', ?, ?, 1, ?)
+      `).run(
+        newUserId,
+        inv.full_name,
+        inv.avatar_url || '',
+        `${inv.designation} · MERIDIAN`,
+        inv.responsible_domain || inv.branch || 'Core Team',
+        `meridian.app/dev/${inv.developer_code.toLowerCase()}`,
+        now
+      );
+
+      db.prepare(`
+        INSERT INTO user_preferences (user_id, theme, audio_enabled, reduced_motion_override, updated_at)
+        VALUES (?, 'light', 0, 0, ?)
+      `).run(newUserId, now);
+
+      db.prepare(`
+        UPDATE developer_accounts
+        SET user_id = ?,
+            email = ?,
+            passcode_hash = ?,
+            claimed_at = ?,
+            team_status = CASE WHEN team_status = 'Onboarding' THEN 'Active' ELSE team_status END,
+            updated_at = ?,
+            updated_by = ?
+        WHERE id = ? AND user_id IS NULL
+      `).run(newUserId, emailInput, passcodeHash, now, now, inv.developer_code, inv.dev_id);
+
+      db.exec('COMMIT');
+    } catch {
+      db.exec('ROLLBACK');
+      return sendJson(res, 403, { error: 'Invitation has already been consumed or profile already claimed.' });
+    }
+
+    const rawSession = createSessionForUser(newUserId, role, req);
+    logAuditEvent(db, {
+      userId: newUserId,
+      actorIdentifier: inv.developer_code,
+      eventType: 'team_member_profile_claimed',
+      status: 'success',
+      ...clientMeta,
+      metadata: { invitationId: inv.id, role },
+    });
+
+    return sendJson(
+      res,
+      200,
+      buildUserContext(newUserId),
+      { 'Set-Cookie': setSessionCookieHeader(rawSession, req) }
+    );
+  }
+
+  // Developer QR Step 2: Secondary Passcode Verification & Session Issuance (Claimed Profiles)
   if (method === 'POST' && pathname === '/api/dev-auth/complete') {
     const devCompleteKey = `dev_qr_complete:${clientMeta.ipAddress || 'unknown'}`;
     const devLimit = checkRateLimit(devCompleteKey, DEV_AUTH_MAX_FAILURES, DEV_AUTH_WINDOW_MS);
@@ -1278,7 +1497,8 @@ async function handleApi(req, res, urlObj) {
 
     const tokenHash = hashToken(token);
     const inv = db.prepare(`
-      SELECT i.*, d.id AS dev_id, d.user_id, d.developer_code, d.email, d.passcode_hash, d.is_admin, d.account_status
+      SELECT i.*, d.id AS dev_id, d.user_id, d.developer_code, d.email, d.passcode_hash,
+             d.is_admin, d.is_super_admin, d.is_founder, d.account_status, d.team_status
       FROM developer_invitations i
       JOIN developer_accounts d ON d.id = i.developer_account_id
       WHERE i.token_hash = ?
@@ -1295,8 +1515,8 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 403, { error: 'Developer QR invitation is invalid, expired, revoked, or already used.' });
     }
 
-    if (inv.account_status !== 'active' || !inv.user_id) {
-      return sendJson(res, 403, { error: 'Developer account is not active.' });
+    if (inv.account_status !== 'active' || inv.team_status === 'Inactive' || !inv.user_id) {
+      return sendJson(res, 403, { error: 'Developer account is not active or not yet claimed.' });
     }
 
     if (!verifyPassword(passcode, inv.passcode_hash)) {
@@ -1331,7 +1551,7 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 403, { error: 'Invitation has already been consumed.' });
     }
 
-    const role = inv.is_admin ? 'admin' : 'developer';
+    const role = inv.is_admin || inv.is_super_admin || inv.is_founder ? 'admin' : 'developer';
     const rawSession = createSessionForUser(inv.user_id, role, req);
     logAuditEvent(db, {
       userId: inv.user_id,
@@ -1423,8 +1643,11 @@ async function handleApi(req, res, urlObj) {
   const sess = auth.session;
   const userId = sess.user_id;
 
-  // Upload Profile Avatar
+  // Upload Profile Avatar (Student accounts only — team member profiles are read-only)
   if (method === 'POST' && pathname === '/api/profile/avatar') {
+    if (sess.role === 'developer' || sess.role === 'admin') {
+      return sendJson(res, 403, { error: 'Team member profiles are read-only and managed by authorized administrators.' });
+    }
     const body = await readJsonBody(req, 4 * 1024 * 1024);
     const dataUrl = String(body.dataUrl || '');
     const match = dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/);
@@ -1462,15 +1685,15 @@ async function handleApi(req, res, urlObj) {
       now,
       userId
     );
-    if (sess.role === 'developer' || sess.role === 'admin') {
-      db.prepare('UPDATE developer_accounts SET avatar_url = ? WHERE user_id = ?').run(avatarUrl, userId);
-    }
 
     return sendJson(res, 200, { avatarUrl });
   }
 
-  // Update Profile (First-Time Setup & Account Settings)
+  // Update Profile (First-Time Setup & Account Settings — Student accounts only)
   if (method === 'PUT' && pathname === '/api/profile') {
+    if (sess.role === 'developer' || sess.role === 'admin') {
+      return sendJson(res, 403, { error: 'Team member profiles are read-only and managed by authorized administrators.' });
+    }
     const body = await readJsonBody(req);
     const fullName = String(body.fullName || '').trim();
     const mobileNumber = String(body.mobileNumber || '').trim();
@@ -1840,9 +2063,26 @@ async function handleApi(req, res, urlObj) {
     }
 
     const devAccount = db.prepare('SELECT * FROM developer_accounts WHERE user_id = ?').get(userId);
-    if (!devAccount || devAccount.account_status !== 'active') {
+    if (!devAccount || devAccount.account_status !== 'active' || devAccount.team_status === 'Inactive') {
       return sendJson(res, 403, { error: 'Developer account is inactive or missing.' });
     }
+
+    const handledTeamAdmin = await handleTeamAdminRoutes({
+      req,
+      res,
+      pathname,
+      method,
+      urlObj,
+      db,
+      userId,
+      devAccount,
+      clientMeta,
+      readJsonBody,
+      sendJson,
+    });
+    if (handledTeamAdmin !== false) return;
+
+    const isDevAdmin = Boolean(devAccount.is_admin || devAccount.is_super_admin || devAccount.is_founder);
 
     if (method === 'GET' && pathname === '/api/developer/workspace') {
       const team = db.prepare('SELECT * FROM developer_teams WHERE id = ?').get(devAccount.team_id);
@@ -1894,31 +2134,29 @@ async function handleApi(req, res, urlObj) {
       let allDevelopers = [];
       let invitations = [];
       let auditEvents = [];
-      if (devAccount.is_admin) {
+      let teams = [];
+      if (isDevAdmin) {
         allDevelopers = db
-          .prepare('SELECT id, developer_code, full_name, designation, email, team_id, account_status FROM developer_accounts')
+          .prepare('SELECT d.*, t.name AS team_name FROM developer_accounts d LEFT JOIN developer_teams t ON t.id = d.team_id ORDER BY d.is_founder DESC, d.is_super_admin DESC, d.created_at DESC')
           .all()
-          .map((d) => ({
-            id: d.id,
-            developerCode: d.developer_code,
-            fullName: d.full_name,
-            designation: d.designation,
-            email: d.email,
-            teamId: d.team_id,
-            accountStatus: d.account_status,
-          }));
+          .map(formatTeamMemberRow);
+        teams = db.prepare('SELECT id, name, focus_area FROM developer_teams ORDER BY name ASC').all();
         invitations = db
           .prepare(`
             SELECT i.id, i.developer_account_id, i.token_prefix, i.label, i.created_by, i.single_use, i.expires_at, i.used_at, i.revoked_at, i.created_at,
                    d.developer_code, d.full_name
             FROM developer_invitations i
             JOIN developer_accounts d ON d.id = i.developer_account_id
-            ORDER BY i.created_at DESC LIMIT 30
+            ORDER BY i.created_at DESC LIMIT 50
           `)
           .all();
         auditEvents = db
-          .prepare('SELECT id, actor_identifier, event_type, status, created_at FROM audit_events ORDER BY created_at DESC LIMIT 25')
-          .all();
+          .prepare('SELECT id, actor_identifier, event_type, status, metadata_json, created_at FROM audit_events ORDER BY created_at DESC LIMIT 50')
+          .all()
+          .map((ev) => ({
+            ...ev,
+            metadata: safeJsonParse(ev.metadata_json, {}),
+          }));
       }
 
       return sendJson(res, 200, {
@@ -1936,7 +2174,15 @@ async function handleApi(req, res, urlObj) {
         teammates,
         tasks,
         updates,
-        adminData: devAccount.is_admin ? { allDevelopers, invitations, auditEvents } : null,
+        adminData: isDevAdmin
+          ? {
+              allDevelopers,
+              teams,
+              invitations,
+              auditEvents,
+              isSuperAdmin: Boolean(devAccount.is_super_admin || devAccount.is_founder),
+            }
+          : null,
       });
     }
 
@@ -2007,16 +2253,19 @@ async function handleApi(req, res, urlObj) {
     }
 
     if (method === 'POST' && pathname === '/api/developer/invitations') {
-      if (!devAccount.is_admin) {
+      if (!isDevAdmin) {
         return sendJson(res, 403, { error: 'Only MERIDIAN administrators can issue QR invitations.' });
       }
       const body = await readJsonBody(req);
       const targetDevId = String(body.developerAccountId || '').trim();
       const targetDev = db.prepare('SELECT * FROM developer_accounts WHERE id = ?').get(targetDevId);
       if (!targetDev) return sendJson(res, 404, { error: 'Developer account not found.' });
+      if (targetDev.account_status !== 'active' || targetDev.team_status === 'Inactive') {
+        return sendJson(res, 400, { error: 'Cannot issue QR invitation for an inactive member.' });
+      }
 
-      const ttlMinutes = Math.max(5, Math.min(120, Number(body.ttlMinutes) || 15));
-      const rawToken = generateOpaqueToken(28);
+      const ttlMinutes = Math.max(5, Math.min(10080, Number(body.ttlMinutes) || 15));
+      const rawToken = generateOpaqueToken(32);
       const invId = `inv-${crypto.randomUUID()}`;
       const now = new Date();
       const expiresAt = new Date(now.getTime() + ttlMinutes * 60 * 1000).toISOString();
@@ -2035,12 +2284,12 @@ async function handleApi(req, res, urlObj) {
         now.toISOString()
       );
 
-      const origin = String(req.headers.origin || 'http://localhost:5173');
+      const origin = String(req.headers.origin || (req.headers.host ? `http://${req.headers.host}` : 'http://localhost:5173')).replace(/\/+$/, '');
       const qrPayload = `${origin}/?devToken=${rawToken}`;
       const qrDataUrl = await QRCode.toDataURL(qrPayload, {
-        width: 260,
+        width: 320,
         margin: 2,
-        color: { dark: '#202421', light: '#FCFBF8' },
+        color: { dark: '#181C19', light: '#FCFBF8' },
       });
 
       logAuditEvent(db, {
@@ -2067,7 +2316,7 @@ async function handleApi(req, res, urlObj) {
 
     const revokeMatch = pathname.match(/^\/api\/developer\/invitations\/([^/]+)\/revoke$/);
     if (method === 'POST' && revokeMatch) {
-      if (!devAccount.is_admin) {
+      if (!isDevAdmin) {
         return sendJson(res, 403, { error: 'Only MERIDIAN administrators can revoke QR invitations.' });
       }
       db.prepare('UPDATE developer_invitations SET revoked_at = ? WHERE id = ?').run(

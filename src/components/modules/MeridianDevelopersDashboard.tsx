@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Activity,
   Award,
-  Ban,
   CheckCircle2,
   GitPullRequest,
+  Lock,
   Plus,
-  QrCode,
-  ShieldAlert,
   ShieldCheck,
   Terminal,
   User,
@@ -27,6 +24,7 @@ import {
   StateBanner,
   SubNavTabs,
 } from '../ui/Primitives';
+import { TeamAdminConsole } from './developers/TeamAdminConsole';
 
 interface MeridianDevelopersDashboardProps {
   session: SessionContext;
@@ -39,26 +37,13 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
   const [data, setData] = useState<DeveloperWorkspaceData | null>(null);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<
-    'identity' | 'tasks' | 'updates' | 'qr-admin'
+    'identity' | 'tasks' | 'updates' | 'admin-console'
   >('identity');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskBranch, setNewTaskBranch] = useState('');
   const [updateTitle, setUpdateTitle] = useState('');
   const [updateSummary, setUpdateSummary] = useState('');
-
-  // Admin QR Invite Generator
-  const [inviteDevId, setInviteDevId] = useState('');
-  const [inviteTtl, setInviteTtl] = useState(15);
-  const [inviteLabel, setInviteLabel] = useState('');
-  const [issuedQr, setIssuedQr] = useState<{
-    qrDataUrl: string;
-    qrPayload: string;
-    developerCode: string;
-    fullName: string;
-    expiresAt: string;
-  } | null>(null);
-  const [notice, setNotice] = useState('');
 
   const isAuthorized =
     session.user?.role === 'developer' || session.user?.role === 'admin';
@@ -69,9 +54,6 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
     try {
       const ws = await meridianApi.getDeveloperWorkspace();
       setData(ws);
-      if (ws.adminData?.allDevelopers?.length && !inviteDevId) {
-        setInviteDevId(ws.adminData.allDevelopers[0].id);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load developer workspace.');
     } finally {
@@ -161,47 +143,8 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
     await loadWorkspace();
   };
 
-  const handleIssueQrInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteDevId) return;
-    setNotice('');
-    try {
-      const res = await meridianApi.issueDeveloperInvitation(
-        inviteDevId,
-        inviteTtl,
-        inviteLabel.trim()
-      );
-      setIssuedQr({
-        qrDataUrl: res.qrDataUrl,
-        qrPayload: res.qrPayload,
-        developerCode: res.invitation.developerCode,
-        fullName: res.invitation.fullName,
-        expiresAt: res.invitation.expiresAt,
-      });
-      setInviteLabel('');
-      await loadWorkspace();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not issue QR invitation.');
-    }
-  };
-
-  const handleRevokeInvite = async (id: string) => {
-    await meridianApi.revokeDeveloperInvitation(id);
-    setNotice('Invitation revoked immediately.');
-    await loadWorkspace();
-  };
-
   return (
     <div className="space-y-6 animate-fade-up">
-      {notice && (
-        <StateBanner
-          type="success"
-          title="Security Action Complete"
-          message={notice}
-          actionLabel="Dismiss"
-          onAction={() => setNotice('')}
-        />
-      )}
 
       {/* Developer Workspace Header */}
       <section className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
@@ -251,35 +194,35 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricTile
+          label="Team Status"
+          value={developer.teamStatus || 'Active'}
+          tone="olive"
+          hint={`Working Grade: ${developer.workingGrade || 'B'}`}
+        />
+        <MetricTile
+          label="Responsible Domain"
+          value={developer.responsibleDomain || developer.branch}
+          hint={developer.department}
+        />
+        <MetricTile
           label="Team Tasks"
           value={tasks.length}
           hint={`${tasks.filter((t) => t.status === 'Shipped').length} shipped`}
         />
         <MetricTile
-          label="Recorded Contributions"
-          value={developer.contributionHistory.length}
-          tone="olive"
-          hint="Admin-verified milestones"
-        />
-        <MetricTile
           label="Assigned Guild"
           value={teammates.length}
-          hint="Active team contributors"
-        />
-        <MetricTile
-          label="Verified Skills"
-          value={developer.skills.length}
           tone="olive"
-          hint={developer.skills.slice(0, 2).join(' · ')}
+          hint={team?.name || 'MERIDIAN Core'}
         />
       </div>
 
       <SubNavTabs
         tabs={[
-          { id: 'identity', label: 'Developer Identity & Team' },
+          { id: 'identity', label: 'My Team Profile' },
           { id: 'tasks', label: 'Current Tasks', count: tasks.length },
           { id: 'updates', label: 'Contributions & Updates', count: updates.length },
-          ...(adminData ? [{ id: 'qr-admin', label: 'QR Invitations & Audit' }] : []),
+          ...(adminData ? [{ id: 'admin-console', label: 'Admin Console' }] : []),
         ]}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as typeof activeTab)}
@@ -287,10 +230,20 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
 
       {activeTab === 'identity' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Official Developer Identity Card */}
-          <div className="lg:col-span-6 m-surface rounded-3xl p-6 space-y-5">
-            <div className="flex items-start gap-4 border-b border-[var(--border-subtle)] pb-5">
-              <div className="w-16 h-16 rounded-2xl overflow-hidden bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+          {/* F. Read-Only My Team Profile */}
+          <div className="lg:col-span-7 m-surface rounded-3xl p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                <Lock className="w-3 h-3 text-[var(--accent-olive-strong)]" />
+                <span>Read-Only · Official MERIDIAN Team Profile</span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[#1F2420] text-[#F7F4EA]">
+                Grade {developer.workingGrade || 'B'}
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5 border-b border-[var(--border-subtle)] pb-5">
+              <div className="w-24 h-24 rounded-2xl overflow-hidden bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
                 {developer.avatarUrl ? (
                   <img
                     src={developer.avatarUrl}
@@ -298,65 +251,98 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <User className="w-7 h-7 text-[var(--text-muted)]" />
+                  <User className="w-9 h-9 text-[var(--text-muted)]" />
                 )}
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-display text-[19px] font-semibold">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-[22px] font-semibold">
                     {developer.fullName}
                   </h3>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--status-success-bg)] text-[var(--status-success)]">
-                    {developer.accountStatus}
+                    {developer.teamStatus || developer.accountStatus}
                   </span>
+                  {developer.isFounder ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#1F2420] text-[#F7F4EA]">
+                      Founder · Super Admin
+                    </span>
+                  ) : developer.isSuperAdmin ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
+                      Super Admin
+                    </span>
+                  ) : developer.isAdmin ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
+                      Authorized Admin
+                    </span>
+                  ) : null}
                 </div>
-                <div className="text-[13px] text-[var(--accent-olive-strong)] font-medium">
+                <div className="text-[14px] text-[var(--accent-olive-strong)] font-medium">
                   {developer.designation}
                 </div>
-                <div className="text-[12px] font-mono-tech text-[var(--text-muted)] mt-0.5">
-                  {developer.developerCode} · {developer.email}
+                <div className="text-[12.5px] font-mono-tech text-[var(--text-muted)]">
+                  {developer.developerCode}{developer.email ? ` · ${developer.email}` : ''}
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-[13px]">
-              <div className="p-3 rounded-xl bg-[var(--bg-surface-muted)]">
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)] uppercase">Member ID</div>
+                <div className="font-mono-tech font-semibold mt-0.5">{developer.developerCode}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)] uppercase">Designation</div>
+                <div className="font-medium mt-0.5">{developer.designation}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)] uppercase">Responsible Domain</div>
+                <div className="font-medium mt-0.5">{developer.responsibleDomain || developer.branch}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
                 <div className="text-[11px] text-[var(--text-muted)] uppercase">Department</div>
                 <div className="font-medium mt-0.5">{developer.department}</div>
               </div>
-              <div className="p-3 rounded-xl bg-[var(--bg-surface-muted)]">
-                <div className="text-[11px] text-[var(--text-muted)] uppercase">Branch</div>
-                <div className="font-medium mt-0.5">{developer.branch}</div>
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)] uppercase">Session</div>
+                <div className="font-medium mt-0.5">{developer.sessionYear || developer.academicYear}</div>
               </div>
-              <div className="p-3 rounded-xl bg-[var(--bg-surface-muted)]">
-                <div className="text-[11px] text-[var(--text-muted)] uppercase">Academic Year</div>
-                <div className="font-medium mt-0.5">{developer.academicYear}</div>
-              </div>
-              <div className="p-3 rounded-xl bg-[var(--bg-surface-muted)]">
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
                 <div className="text-[11px] text-[var(--text-muted)] uppercase">Joining Date</div>
                 <div className="font-medium mt-0.5">{developer.joiningDate}</div>
               </div>
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)] uppercase">Reporting Senior</div>
+                <div className="font-medium mt-0.5">{developer.reportingSenior || developer.teamLead || 'None'}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]">
+                <div className="text-[11px] text-[var(--text-muted)] uppercase">Working Grade &amp; Status</div>
+                <div className="font-medium mt-0.5">
+                  Grade {developer.workingGrade || 'B'} · {developer.teamStatus || developer.accountStatus}
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Developer Skills
+            {developer.skills.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Verified Domains &amp; Skills
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {developer.skills.map((sk) => (
+                    <span
+                      key={sk}
+                      className="px-3 py-1 rounded-full text-[12px] font-medium bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]"
+                    >
+                      {sk}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {developer.skills.map((sk) => (
-                  <span
-                    key={sk}
-                    className="px-3 py-1 rounded-full text-[12px] font-medium bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]"
-                  >
-                    {sk}
-                  </span>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Assigned Team & Responsibilities */}
-          <div className="lg:col-span-6 space-y-6">
+          <div className="lg:col-span-5 space-y-6">
             <div className="m-surface rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -583,176 +569,13 @@ export const MeridianDevelopersDashboard: React.FC<MeridianDevelopersDashboardPr
         </div>
       )}
 
-      {activeTab === 'qr-admin' && adminData && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Issue New Single-Use QR Invitation */}
-          <div className="lg:col-span-5 m-surface rounded-3xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <QrCode className="w-4 h-4 text-[var(--accent-olive-strong)]" />
-              <h3 className="font-display text-[16px] font-semibold">
-                Issue Developer QR Invitation
-              </h3>
-            </div>
-            <form onSubmit={handleIssueQrInvite} className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-[12px] font-medium text-[var(--text-secondary)]">
-                  Target Developer Account
-                </label>
-                <select
-                  value={inviteDevId}
-                  onChange={(e) => setInviteDevId(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-                >
-                  {adminData.allDevelopers.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.developerCode} — {d.fullName} ({d.designation})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[12px] font-medium text-[var(--text-secondary)]">
-                    TTL (Minutes)
-                  </label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={120}
-                    value={inviteTtl}
-                    onChange={(e) => setInviteTtl(Number(e.target.value) || 15)}
-                    className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[12px] font-medium text-[var(--text-secondary)]">
-                    Label
-                  </label>
-                  <input
-                    type="text"
-                    value={inviteLabel}
-                    onChange={(e) => setInviteLabel(e.target.value)}
-                    placeholder="Sprint Invite"
-                    className="w-full px-3.5 py-2 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
-              >
-                Generate Single-Use Opaque QR
-              </button>
-            </form>
-
-            {issuedQr && (
-              <div className="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex flex-col items-center gap-3 text-center">
-                <img
-                  src={issuedQr.qrDataUrl}
-                  alt="Developer QR Invitation"
-                  className="w-44 h-44 rounded-xl border border-[var(--border-subtle)]"
-                />
-                <div className="text-[12.5px] font-semibold">
-                  {issuedQr.fullName} ({issuedQr.developerCode})
-                </div>
-                <div className="text-[11px] font-mono-tech text-[var(--text-muted)] break-all">
-                  {issuedQr.qrPayload}
-                </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
-                  Single-use · Expires {new Date(issuedQr.expiresAt).toLocaleTimeString()}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Active & Historical Invitations + Security Audit Events */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="m-surface rounded-3xl p-6 space-y-3">
-              <h3 className="font-display text-[16px] font-semibold">
-                QR Invitation Lifecycle
-              </h3>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {adminData.invitations.map((inv) => {
-                  const status = inv.revoked_at
-                    ? 'Revoked'
-                    : inv.used_at
-                      ? 'Consumed'
-                      : new Date(inv.expires_at).getTime() <= Date.now()
-                        ? 'Expired'
-                        : 'Active';
-                  return (
-                    <div
-                      key={inv.id}
-                      className="p-3 rounded-xl border border-[var(--border-subtle)] flex items-center justify-between gap-3 text-[12.5px]"
-                    >
-                      <div>
-                        <div className="font-semibold">
-                          {inv.developer_code} · {inv.full_name}
-                        </div>
-                        <div className="text-[11.5px] text-[var(--text-muted)] font-mono-tech">
-                          Prefix {inv.token_prefix}… · {inv.label}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
-                            status === 'Active'
-                              ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
-                              : 'bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {status}
-                        </span>
-                        {status === 'Active' && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRevokeInvite(inv.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-[var(--status-error-bg)] text-[var(--status-error)] cursor-pointer"
-                          >
-                            <Ban className="w-3 h-3" />
-                            Revoke
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="m-surface rounded-3xl p-6 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-[16px] font-semibold">
-                  Authentication &amp; Access Audit Log
-                </h3>
-                <Activity className="w-4 h-4 text-[var(--accent-olive-strong)]" />
-              </div>
-              <div className="space-y-1.5 max-h-60 overflow-y-auto">
-                {adminData.auditEvents.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="px-3 py-2 rounded-xl bg-[var(--bg-surface-muted)] flex items-center justify-between gap-2 text-[12px]"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {ev.status === 'success' ? (
-                        <ShieldCheck className="w-3.5 h-3.5 text-[var(--status-success)] shrink-0" />
-                      ) : (
-                        <ShieldAlert className="w-3.5 h-3.5 text-[var(--status-error)] shrink-0" />
-                      )}
-                      <span className="font-mono-tech truncate">{ev.event_type}</span>
-                      <span className="text-[var(--text-muted)] truncate">
-                        ({ev.actor_identifier})
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                      {new Date(ev.created_at).toLocaleTimeString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+      {activeTab === 'admin-console' && adminData && (
+        <TeamAdminConsole
+          currentMemberId={developer.id}
+          isSuperAdmin={Boolean(adminData.isSuperAdmin || developer.isSuperAdmin || developer.isFounder)}
+          initialAdminData={adminData}
+          onWorkspaceRefresh={loadWorkspace}
+        />
       )}
     </div>
   );
