@@ -228,7 +228,16 @@ export const App: React.FC = () => {
       case 'practice':
         return <PracticeArenaDashboard />;
       case 'interview':
-        return <AIInterviewStudioDashboard />;
+        return (
+          <AIInterviewStudioDashboard
+            candidateName={
+              session.profile?.fullName ||
+              session.developerProfile?.fullName ||
+              session.user?.email?.split('@')[0] ||
+              'Candidate'
+            }
+          />
+        );
       case 'projects':
         return <ProjectIntelligenceDashboard />;
       case 'placements':

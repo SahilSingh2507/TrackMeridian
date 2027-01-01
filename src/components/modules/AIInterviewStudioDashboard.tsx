@@ -4,19 +4,17 @@ import {
   Award,
   Briefcase,
   Building2,
-  CheckCircle2,
-  Compass,
   FileText,
   Layers,
   Loader2,
   Mic,
   MicOff,
   Play,
-  Send,
   Sparkles,
   Upload,
+  Video,
+  VideoOff,
   Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { meridianApi } from '../../services/api';
 import {
@@ -32,39 +30,19 @@ import {
   StateBanner,
   SubNavTabs,
 } from '../ui/Primitives';
-import { EngineeringWhiteboard } from '../interview/EngineeringWhiteboard';
-import { PracticalWorkspace } from '../interview/PracticalWorkspace';
 import { InterviewReportView } from '../interview/InterviewReportView';
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  [index: number]: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionLike {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
+import { LiveInterviewRoom } from '../interview/LiveInterviewRoom';
+import { aiSpeechController } from '../interview/aiSpeechController';
 
 type StudioTopTab = 'studio' | 'resume' | 'history';
-type ActiveRoomPane = 'conversation' | 'practical' | 'whiteboard';
 
-export const AIInterviewStudioDashboard: React.FC = () => {
+interface AIInterviewStudioDashboardProps {
+  candidateName?: string;
+}
+
+export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProps> = ({
+  candidateName = 'Candidate',
+}) => {
   const [loading, setLoading] = useState(true);
   const [config, setConfig] = useState<InterviewStudioConfig | null>(null);
   const [historyData, setHistoryData] = useState<InterviewSessionsHistoryResponse | null>(null);
@@ -85,21 +63,24 @@ export const AIInterviewStudioDashboard: React.FC = () => {
   const [parsedResume, setParsedResume] = useState<ParsedResumeProfile | null>(null);
   const [analyzingResume, setAnalyzingResume] = useState(false);
 
+  // Pre-Join Camera & Mic Green Room state
+  const [greenRoomOpen, setGreenRoomOpen] = useState(false);
+  const [pendingSessionIntent, setPendingSessionIntent] = useState<{
+    resumeExisting?: InterviewStudioSession;
+    overrideMode?: string;
+    overrideCompanyId?: string;
+  } | null>(null);
+  const [previewStream, setPreviewStream] = useState<MediaStream | null>(null);
+  const [camPermOn, setCamPermOn] = useState(false);
+  const [micPermOn, setMicPermOn] = useState(false);
+  const [permStatusMsg, setPermStatusMsg] = useState('');
+  const [requestingPerms, setRequestingPerms] = useState(false);
+  const [testingSpeaker, setTestingSpeaker] = useState(false);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+
   // Active / Report session state
   const [activeSession, setActiveSession] = useState<InterviewStudioSession | null>(null);
   const [inspectingSession, setInspectingSession] = useState<InterviewStudioSession | null>(null);
-  const [roomPane, setRoomPane] = useState<ActiveRoomPane>('conversation');
-
-  // Live Conversation & Voice state
-  const [answerDraft, setAnswerDraft] = useState('');
-  const [answerViaVoice, setAnswerViaVoice] = useState(false);
-  const [micListening, setMicListening] = useState(false);
-  const [voiceSupported, setVoiceSupported] = useState(false);
-  const [submittingTurn, setSubmittingTurn] = useState(false);
-  const [runningPractical, setRunningPractical] = useState(false);
-  const [submittingPractical, setSubmittingPractical] = useState(false);
-  const [evaluatingWb, setEvaluatingWb] = useState(false);
-  const [completingSession, setCompletingSession] = useState(false);
   const [launchingSession, setLaunchingSession] = useState(false);
 
   // History filters
@@ -108,33 +89,6 @@ export const AIInterviewStudioDashboard: React.FC = () => {
 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-
-  const speakPrompt = useCallback(
-    (text: string) => {
-      if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.rate = 0.98;
-        utter.pitch = 1.0;
-        window.speechSynthesis.speak(utter);
-      } catch {
-        // Ignore speech synthesis failures
-      }
-    },
-    [voiceEnabled]
-  );
-
-  const stopMic = useCallback(() => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
-    setMicListening(false);
-  }, []);
 
   const loadAll = useCallback(async (domFilter = 'all', modFilter = 'all') => {
     const [cfg, hist] = await Promise.all([
@@ -158,14 +112,6 @@ export const AIInterviewStudioDashboard: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    const hasSpeechRec =
-      typeof window !== 'undefined' &&
-      Boolean(
-        (window as unknown as Record<string, unknown>).SpeechRecognition ||
-          (window as unknown as Record<string, unknown>).webkitSpeechRecognition
-      );
-    setVoiceSupported(hasSpeechRec);
-
     loadAll()
       .then(({ cfg }) => {
         if (!mounted) return;
@@ -193,12 +139,19 @@ export const AIInterviewStudioDashboard: React.FC = () => {
 
     return () => {
       mounted = false;
-      stopMic();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
     };
-  }, [loadAll, stopMic]);
+  }, [loadAll]);
+
+  useEffect(() => {
+    const vid = previewVideoRef.current;
+    if (!vid) return;
+    if (previewStream && camPermOn) {
+      vid.srcObject = previewStream;
+      void vid.play().catch(() => {});
+    } else {
+      vid.srcObject = null;
+    }
+  }, [previewStream, camPermOn, greenRoomOpen]);
 
   const activeDomain = useMemo(
     () => config?.domains.find((d) => d.domainId === domainId) || config?.domains[0] || null,
@@ -231,53 +184,93 @@ export const AIInterviewStudioDashboard: React.FC = () => {
     setCompanyId('');
   };
 
-  const handleToggleMic = () => {
-    if (micListening) {
-      stopMic();
+  const requestCameraAndMic = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setCamPermOn(false);
+      setMicPermOn(false);
+      setPermStatusMsg('Camera & microphone APIs are unavailable in this browser. Text fallback is ready.');
       return;
     }
-    const SpeechRecCtor =
-      (window as unknown as Record<string, new () => SpeechRecognitionLike>).SpeechRecognition ||
-      (window as unknown as Record<string, new () => SpeechRecognitionLike>).webkitSpeechRecognition;
-
-    if (!SpeechRecCtor) {
-      setError('Live microphone transcription requires a Web Speech API compatible browser (Chrome/Edge/Safari). You can type your response directly below.');
-      return;
-    }
-
-    setError('');
-    const rec = new SpeechRecCtor();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.lang = 'en-US';
-
-    rec.onresult = (event) => {
-      let finalSegment = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const res = event.results[i];
-        if (res.isFinal) {
-          finalSegment += `${res[0]?.transcript || ''} `;
-        }
-      }
-      if (finalSegment.trim()) {
-        setAnswerDraft((prev) => `${prev ? `${prev.trim()} ` : ''}${finalSegment.trim()}`);
-        setAnswerViaVoice(true);
-      }
-    };
-
-    rec.onerror = () => {
-      setMicListening(false);
-    };
-    rec.onend = () => {
-      setMicListening(false);
-    };
-
-    recognitionRef.current = rec;
+    setRequestingPerms(true);
+    setPermStatusMsg('');
     try {
-      rec.start();
-      setMicListening(true);
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      setPreviewStream(stream);
+      setCamPermOn(stream.getVideoTracks().length > 0);
+      setMicPermOn(stream.getAudioTracks().length > 0);
+      setPermStatusMsg('Camera & microphone connected. Ready for live interview.');
     } catch {
-      setError('Unable to access microphone. Check browser mic permissions.');
+      try {
+        const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setPreviewStream(audioOnly);
+        setCamPermOn(false);
+        setMicPermOn(audioOnly.getAudioTracks().length > 0);
+        setPermStatusMsg('Camera unavailable or denied. Audio-only + text fallback is active.');
+      } catch {
+        setPreviewStream(null);
+        setCamPermOn(false);
+        setMicPermOn(false);
+        setPermStatusMsg('Camera & microphone permission denied or not found. You can still join using text fallback.');
+      }
+    } finally {
+      setRequestingPerms(false);
+    }
+  }, []);
+
+  const openGreenRoom = (intent: {
+    resumeExisting?: InterviewStudioSession;
+    overrideMode?: string;
+    overrideCompanyId?: string;
+  }) => {
+    setError('');
+    setNotice('');
+    setPendingSessionIntent(intent);
+    setGreenRoomOpen(true);
+    void requestCameraAndMic();
+  };
+
+  const closeGreenRoom = () => {
+    aiSpeechController.stop();
+    previewStream?.getTracks().forEach((tr) => tr.stop());
+    setPreviewStream(null);
+    setCamPermOn(false);
+    setMicPermOn(false);
+    setGreenRoomOpen(false);
+    setPendingSessionIntent(null);
+  };
+
+  const handleJoinLiveRoom = async () => {
+    if (!pendingSessionIntent) return;
+    setError('');
+    setLaunchingSession(true);
+    try {
+      if (pendingSessionIntent.resumeExisting) {
+        setActiveSession(pendingSessionIntent.resumeExisting);
+      } else {
+        const modeToUse = pendingSessionIntent.overrideMode || interviewMode;
+        const compToUse =
+          pendingSessionIntent.overrideCompanyId !== undefined
+            ? pendingSessionIntent.overrideCompanyId
+            : companyId;
+        const res = await meridianApi.createInterviewSession({
+          domainId,
+          specializationId: selectedSpec?.id || '',
+          specializationName: selectedSpec?.name || activeDomain?.domainName || '',
+          targetRole: targetRole || selectedSpec?.targetRoles[0] || selectedSpec?.name || '',
+          experienceLevel,
+          interviewMode: modeToUse,
+          companyId: compToUse,
+          voiceEnabled,
+        });
+        setActiveSession(res.session);
+      }
+      setInspectingSession(null);
+      setGreenRoomOpen(false);
+      setPendingSessionIntent(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to launch live interview room.');
+    } finally {
+      setLaunchingSession(false);
     }
   };
 
@@ -333,123 +326,6 @@ export const AIInterviewStudioDashboard: React.FC = () => {
     }
   };
 
-  const handleStartSession = async (overrideMode?: string, overrideCompanyId?: string) => {
-    setError('');
-    setNotice('');
-    setLaunchingSession(true);
-    try {
-      const modeToUse = overrideMode || interviewMode;
-      const compToUse = overrideCompanyId !== undefined ? overrideCompanyId : companyId;
-      const res = await meridianApi.createInterviewSession({
-        domainId,
-        specializationId: selectedSpec?.id || '',
-        specializationName: selectedSpec?.name || activeDomain?.domainName || '',
-        targetRole: targetRole || selectedSpec?.targetRoles[0] || selectedSpec?.name || '',
-        experienceLevel,
-        interviewMode: modeToUse,
-        companyId: compToUse,
-        voiceEnabled,
-      });
-      setActiveSession(res.session);
-      setInspectingSession(null);
-      setRoomPane(modeToUse === 'practical' ? 'practical' : 'conversation');
-      setAnswerDraft('');
-      setAnswerViaVoice(false);
-      const opening = res.session.turns[0]?.questionPrompt;
-      if (opening) speakPrompt(opening);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to launch interview session.');
-    } finally {
-      setLaunchingSession(false);
-    }
-  };
-
-  const handleSubmitTurn = async () => {
-    if (!activeSession || submittingTurn) return;
-    stopMic();
-    setError('');
-    setSubmittingTurn(true);
-    try {
-      const res = await meridianApi.submitInterviewTurn(activeSession.id, {
-        answerText: answerDraft,
-        answerViaVoice,
-      });
-      setActiveSession(res.session);
-      setAnswerDraft('');
-      setAnswerViaVoice(false);
-      if (res.turnEvaluation.nextQuestion) {
-        speakPrompt(res.turnEvaluation.nextQuestion);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to evaluate response.');
-    } finally {
-      setSubmittingTurn(false);
-    }
-  };
-
-  const handlePracticalAction = async (
-    action: 'run' | 'submit',
-    payload: {
-      language?: string;
-      code?: string;
-      customInput?: string;
-      numericAnswer?: string;
-      derivationNotes?: string;
-    }
-  ) => {
-    if (!activeSession) return;
-    setError('');
-    if (action === 'run') setRunningPractical(true);
-    else setSubmittingPractical(true);
-    try {
-      const res = await meridianApi.runOrSubmitInterviewPractical(activeSession.id, action, payload);
-      setActiveSession(res.session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to evaluate practical exercise.');
-    } finally {
-      setRunningPractical(false);
-      setSubmittingPractical(false);
-    }
-  };
-
-  const handleEvaluateWhiteboard = async (payload: {
-    nodes: NonNullable<InterviewStudioSession['whiteboard']>['nodes'];
-    edges: NonNullable<InterviewStudioSession['whiteboard']>['edges'];
-    notes: string;
-  }) => {
-    if (!activeSession) return;
-    setError('');
-    setEvaluatingWb(true);
-    try {
-      const res = await meridianApi.evaluateInterviewWhiteboard(activeSession.id, payload);
-      setActiveSession(res.session);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to evaluate whiteboard diagram.');
-    } finally {
-      setEvaluatingWb(false);
-    }
-  };
-
-  const handleCompleteSession = async () => {
-    if (!activeSession || completingSession) return;
-    stopMic();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    setError('');
-    setCompletingSession(true);
-    try {
-      const res = await meridianApi.completeInterviewSession(activeSession.id);
-      setActiveSession(null);
-      setInspectingSession(res.session);
-      await loadAll(historyDomainFilter, historyModeFilter);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to finalize interview report.');
-    } finally {
-      setCompletingSession(false);
-    }
-  };
-
   const handleHistoryFilterChange = async (nextDom: string, nextMod: string) => {
     setHistoryDomainFilter(nextDom);
     setHistoryModeFilter(nextMod);
@@ -480,302 +356,56 @@ export const AIInterviewStudioDashboard: React.FC = () => {
     );
   }
 
-  // ==================== ACTIVE LIVE INTERVIEW STUDIO ROOM ====================
+  // ==================== REAL-TIME VIDEO INTERVIEW ROOM ====================
   if (activeSession) {
-    const activeTurn = activeSession.turns[activeSession.turns.length - 1];
-    const completedTurns = activeSession.turns.filter((t) => t.answerText && t.evaluation);
     const domainBp =
       config?.domains.find((d) => d.domainId === activeSession.domainId) || activeDomain;
 
     return (
-      <div className="space-y-6 animate-fade-up">
-        {/* Live Room Top Bar */}
-        <div className="m-surface rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
-              <span>{activeSession.domainName}</span>
-              <span>·</span>
-              <span>{activeSession.interviewMode.replace(/_/g, ' ')}</span>
-              {activeSession.companyName && (
-                <>
-                  <span>·</span>
-                  <span>{activeSession.companyName}</span>
-                </>
-              )}
-            </div>
-            <h2 className="font-display text-[20px] font-semibold text-[var(--text-primary)]">
-              {activeSession.targetRole || activeSession.specializationName}
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="px-3 py-1.5 rounded-xl text-[12px] font-mono-tech bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)] font-semibold">
-              Adaptive Level: {activeSession.currentDifficulty}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => {
-                const next = !voiceEnabled;
-                setVoiceEnabled(next);
-                if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                  window.speechSynthesis.cancel();
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] cursor-pointer"
-            >
-              {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span>{voiceEnabled ? 'AI Voice On' : 'Muted'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                stopMic();
-                setActiveSession(null);
-              }}
-              className="px-3 py-1.5 rounded-xl text-[12.5px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
-            >
-              Save &amp; Pause
-            </button>
-
-            <button
-              type="button"
-              disabled={completingSession}
-              onClick={() => void handleCompleteSession()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
-            >
-              {completingSession ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="w-3.5 h-3.5" />
-              )}
-              <span>{completingSession ? 'Generating Report...' : 'Finish & Generate Report'}</span>
-            </button>
-          </div>
-        </div>
-
-        {error && <StateBanner type="error" title="Studio Notice" message={error} />}
-
-        <SubNavTabs
-          tabs={[
-            { id: 'conversation', label: '1. AI Live Conversation', count: completedTurns.length },
-            {
-              id: 'practical',
-              label:
-                activeSession.practical?.kind === 'coding'
-                  ? '2. Live Coding IDE'
-                  : '2. Engineering Numerical Lab',
-            },
-            { id: 'whiteboard', label: '3. Interactive Engineering Whiteboard' },
-          ]}
-          activeTab={roomPane}
-          onChange={(id) => setRoomPane(id as ActiveRoomPane)}
-        />
-
-        {/* PANE 1: LIVE CONVERSATION & ADAPTIVE FOLLOW-UPS */}
-        {roomPane === 'conversation' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-8 m-surface rounded-3xl p-6 space-y-5">
-              {/* Previous Evaluated Turns */}
-              {completedTurns.length > 0 && (
-                <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-                  {completedTurns.map((t) => (
-                    <div
-                      key={t.turnNumber}
-                      className="p-4 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-2"
-                    >
-                      <div className="flex items-center justify-between text-[11.5px]">
-                        <span className="font-semibold text-[var(--accent-olive-strong)]">
-                          Turn {t.turnNumber} · {t.difficulty}
-                        </span>
-                        <span className="font-mono-tech font-semibold">
-                          {t.evaluation?.turnScore}/100
-                        </span>
-                      </div>
-                      <p className="text-[13px] font-medium">{t.questionPrompt}</p>
-                      <p className="text-[12.5px] text-[var(--text-secondary)] italic">
-                        “{t.answerText}”
-                      </p>
-                      <p className="text-[12px] text-[var(--accent-olive-strong)]">
-                        {t.evaluation?.feedback}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Current AI Interviewer Prompt */}
-              {activeTurn && !activeTurn.answerText && (
-                <div className="p-5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-olive-strong)]">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>
-                        Turn {activeTurn.turnNumber} · {activeTurn.difficulty} Question
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => speakPrompt(activeTurn.questionPrompt)}
-                      className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" /> Replay Voice
-                    </button>
-                  </div>
-                  <p className="font-display text-[17px] font-medium leading-snug text-[var(--text-primary)]">
-                    {activeTurn.questionPrompt}
-                  </p>
-                </div>
-              )}
-
-              {/* Voice Controls + Response Input */}
-              {activeTurn && !activeTurn.answerText ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={handleToggleMic}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium cursor-pointer transition-colors ${
-                        micListening
-                          ? 'bg-[var(--status-success-bg)] text-[var(--status-success)] border border-[var(--status-success)]/40'
-                          : 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
-                      }`}
-                    >
-                      {micListening ? <Mic className="w-4 h-4 animate-pulse" /> : <MicOff className="w-4 h-4" />}
-                      <span>
-                        {micListening
-                          ? 'Listening Live — Speak Your Answer...'
-                          : voiceSupported
-                            ? 'Speak Answer (Live Voice)'
-                            : 'Voice Mic (Type Fallback Ready)'}
-                      </span>
-                    </button>
-
-                    {micListening && (
-                      <div className="flex items-end gap-1 h-5" aria-hidden="true">
-                        {[0.4, 0.9, 0.6, 1, 0.5, 0.85].map((h, idx) => (
-                          <span
-                            key={idx}
-                            className="w-1 bg-[var(--accent-olive)] rounded-full animate-pulse"
-                            style={{ height: `${Math.round(h * 18)}px` }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <textarea
-                    rows={5}
-                    value={answerDraft}
-                    onChange={(e) => setAnswerDraft(e.target.value)}
-                    placeholder="Speak with the live mic or type your structured engineering response (include governing principles, numbers/units, failure modes, and trade-offs)..."
-                    className="w-full p-4 rounded-2xl text-[14px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-olive)]"
-                  />
-
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={submittingTurn}
-                      onClick={() => void handleSubmitTurn()}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
-                    >
-                      {submittingTurn ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Send className="w-4 h-4" />
-                      )}
-                      <span>
-                        {submittingTurn ? 'Evaluating & Adapting...' : 'Submit Response & Continue'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <StateBanner
-                  type="success"
-                  title="Conversational Turns Complete"
-                  message="Proceed to Practical Lab or Engineering Whiteboard, or click Finish & Generate Report to receive your full scorecard."
-                  actionLabel="Generate Detailed Report"
-                  onAction={() => void handleCompleteSession()}
-                />
-              )}
-            </div>
-
-            {/* Domain Rubric Sidebar */}
-            <aside className="lg:col-span-4 m-surface rounded-3xl p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[var(--accent-olive-strong)]" />
-                <h3 className="font-display text-[15.5px] font-semibold">
-                  {activeSession.domainName} Rubric
-                </h3>
-              </div>
-              {domainBp && (
-                <div className="space-y-3 text-[12.5px]">
-                  <div className="p-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-1">
-                    <div className="font-semibold text-[var(--text-primary)]">Technical Accuracy</div>
-                    <p className="text-[var(--text-muted)]">{domainBp.rubricWeights.technicalAccuracy}</p>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-1">
-                    <div className="font-semibold text-[var(--text-primary)]">Concepts &amp; Standards</div>
-                    <p className="text-[var(--text-muted)]">{domainBp.rubricWeights.engineeringConcepts}</p>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-1">
-                    <div className="font-semibold text-[var(--text-primary)]">Problem-Solving</div>
-                    <p className="text-[var(--text-muted)]">{domainBp.rubricWeights.problemSolving}</p>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-1">
-                    <div className="font-semibold text-[var(--text-primary)]">Key Standards</div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {domainBp.standards.map((st) => (
-                        <span
-                          key={st}
-                          className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
-                        >
-                          {st}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </aside>
-          </div>
-        )}
-
-        {/* PANE 2: PRACTICAL CODING IDE OR ENGINEERING NUMERICAL LAB */}
-        {roomPane === 'practical' && activeSession.practical && (
-          <PracticalWorkspace
-            practical={activeSession.practical}
-            runtimes={config?.runtimes || {}}
-            running={runningPractical}
-            submitting={submittingPractical}
-            onAction={handlePracticalAction}
-          />
-        )}
-
-        {/* PANE 3: INTERACTIVE ENGINEERING WHITEBOARD */}
-        {roomPane === 'whiteboard' && activeSession.whiteboard && domainBp && (
-          <div className="m-surface rounded-3xl p-5 sm:p-6">
-            <EngineeringWhiteboard
-              title={activeSession.whiteboard.title}
-              kind={activeSession.whiteboard.kind}
-              prompt={activeSession.whiteboard.prompt}
-              nodePalette={domainBp.whiteboard.nodePalette}
-              initialNodes={activeSession.whiteboard.nodes}
-              initialEdges={activeSession.whiteboard.edges}
-              initialNotes={activeSession.whiteboard.notes}
-              evaluation={activeSession.whiteboard.evaluation}
-              evaluating={evaluatingWb}
-              onEvaluate={handleEvaluateWhiteboard}
-            />
-          </div>
-        )}
-      </div>
+      <LiveInterviewRoom
+        session={activeSession}
+        domainBlueprint={domainBp}
+        runtimes={config?.runtimes || {}}
+        candidateName={candidateName}
+        initialStream={previewStream}
+        initialCameraOn={camPermOn}
+        initialMicOn={micPermOn}
+        onSubmitTurn={async (payload) => {
+          const res = await meridianApi.submitInterviewTurn(activeSession.id, payload);
+          setActiveSession(res.session);
+          return res.turnEvaluation.nextQuestion || null;
+        }}
+        onPracticalAction={async (action, payload) => {
+          const res = await meridianApi.runOrSubmitInterviewPractical(
+            activeSession.id,
+            action,
+            payload
+          );
+          setActiveSession(res.session);
+        }}
+        onEvaluateWhiteboard={async (payload) => {
+          const res = await meridianApi.evaluateInterviewWhiteboard(activeSession.id, payload);
+          setActiveSession(res.session);
+        }}
+        onEndInterview={async () => {
+          const res = await meridianApi.completeInterviewSession(activeSession.id);
+          previewStream?.getTracks().forEach((tr) => tr.stop());
+          setPreviewStream(null);
+          setActiveSession(null);
+          setInspectingSession(res.session);
+          await loadAll(historyDomainFilter, historyModeFilter);
+        }}
+        onPauseExit={() => {
+          previewStream?.getTracks().forEach((tr) => tr.stop());
+          setPreviewStream(null);
+          setActiveSession(null);
+          void loadAll(historyDomainFilter, historyModeFilter);
+        }}
+      />
     );
   }
 
-  // ==================== MAIN STUDIO SETUP, RESUME & HISTORY VIEW ====================
+  // ==================== MAIN STUDIO SETUP, GREEN ROOM, RESUME & HISTORY ====================
   const activeResumable = historyData?.sessions.find((s) => s.status === 'active');
   const completedSessions = (historyData?.sessions || []).filter((s) => s.status === 'completed');
 
@@ -787,28 +417,28 @@ export const AIInterviewStudioDashboard: React.FC = () => {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
-                MERIDIAN AI Interview Studio
+                MERIDIAN Real-Time AI Interview Room
               </span>
               <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
                 {config?.aiCapabilities.providerLabel}
               </span>
             </div>
             <h2 className="font-display text-[24px] sm:text-[29px] font-semibold leading-tight text-[var(--text-primary)]">
-              Multidisciplinary Voice, Design, Practical &amp; Company Interviews
+              Live Video Interviews with Ananya Across Every Engineering Discipline
             </h2>
             <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] max-w-2xl">
-              Calibrated across Computer Science, Mechanical, Civil, Electrical, ECE, Aerospace, and Chemical Engineering—with live voice follow-ups, resume analysis, domain whiteboards, coding/numerical labs, and saved scorecards.
+              Step into a realistic video interview room with synchronized voice, live speech-to-text, camera preview, adaptive follow-ups, coding/numerical labs, and engineering whiteboards.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={launchingSession}
-              onClick={() => void handleStartSession()}
+              onClick={() => openGreenRoom({})}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              {launchingSession ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              <span>{launchingSession ? 'Preparing Studio...' : 'Launch Calibrated Interview'}</span>
+              <Video className="w-4 h-4" />
+              <span>Join Live Interview Room</span>
             </button>
             <button
               type="button"
@@ -830,19 +460,129 @@ export const AIInterviewStudioDashboard: React.FC = () => {
         </div>
       </div>
 
+      {/* Pre-Join Camera & Microphone Permission Green Room */}
+      {greenRoomOpen && (
+        <div className="interview-room-theme interview-room-shell rounded-3xl p-6 space-y-5 animate-fade-up">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DFBE7D]">
+                Studio Green Room · Camera &amp; Microphone Check
+              </div>
+              <h3 className="font-display text-[20px] font-semibold text-[#F6F2E8]">
+                Prepare to Join Ananya Rao in the Interview Room
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={closeGreenRoom}
+              className="px-3 py-1.5 rounded-xl text-[12px] bg-[#272A26] border border-white/15 text-[#CBC6B8] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div className="lg:col-span-6 aspect-video rounded-2xl overflow-hidden bg-[#141517] border border-[#DFBE7D]/35 relative flex items-center justify-center">
+              {previewStream && camPermOn ? (
+                <video
+                  ref={previewVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-full object-cover -scale-x-100"
+                />
+              ) : (
+                <div className="text-center space-y-2 p-6">
+                  <VideoOff className="w-7 h-7 text-[#DFBE7D] mx-auto" />
+                  <p className="text-[13px] text-[#CBC6B8]">
+                    {requestingPerms
+                      ? 'Requesting camera & microphone permission…'
+                      : 'Camera preview off — you can still interview with mic or text fallback.'}
+                  </p>
+                </div>
+              )}
+              <div className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-black/75 text-[11px] text-[#F6F2E8]">
+                {candidateName}
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 space-y-4">
+              <p className="text-[13px] text-[#CBC6B8] leading-relaxed">
+                {permStatusMsg ||
+                  'Grant camera and microphone access so Ananya can hear your spoken answers in real time and show your live self-view.'}
+              </p>
+
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void requestCameraAndMic()}
+                  disabled={requestingPerms}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[#272A26] border border-[#DFBE7D]/30 text-[#F6F2E8] cursor-pointer"
+                >
+                  {requestingPerms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Video className="w-3.5 h-3.5 text-[#DFBE7D]" />}
+                  <span>Retry Permissions</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (previewStream) {
+                      const next = !micPermOn;
+                      previewStream.getAudioTracks().forEach((t) => {
+                        t.enabled = next;
+                      });
+                      setMicPermOn(next);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[#272A26] border border-white/15 text-[#F6F2E8] cursor-pointer"
+                >
+                  {micPermOn ? <Mic className="w-3.5 h-3.5 text-[#8EAB86]" /> : <MicOff className="w-3.5 h-3.5 text-[#CF827A]" />}
+                  <span>{micPermOn ? 'Mic Ready' : 'Mic Off'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTestingSpeaker(true);
+                    void aiSpeechController.speak(
+                      `Hello ${candidateName.split(' ')[0]}, I'm Ananya. My Indian English studio voice is ready whenever you'd like to begin.`,
+                      true,
+                      { onEnd: () => setTestingSpeaker(false) }
+                    );
+                  }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[#272A26] border border-[#DFBE7D]/30 text-[#DFBE7D] cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{testingSpeaker ? 'Speaking…' : 'Test Ananya’s Voice'}</span>
+                </button>
+              </div>
+
+              <div className="pt-2 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={launchingSession}
+                  onClick={() => void handleJoinLiveRoom()}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[13.5px] font-semibold bg-gradient-to-r from-[#DFBE7D] to-[#C49D54] text-[#181A17] hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                >
+                  {launchingSession ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                  <span>{launchingSession ? 'Entering Room…' : 'Enter Live Interview Room'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {error && <StateBanner type="error" title="Interview Studio Notice" message={error} />}
       {notice && <StateBanner type="success" title="Studio Ready" message={notice} />}
 
-      {activeResumable && (
+      {activeResumable && !greenRoomOpen && (
         <StateBanner
           type="loading"
           title={`Active Session in Progress: ${activeResumable.domainName} · ${activeResumable.targetRole}`}
           message={`${activeResumable.interviewMode.replace(/_/g, ' ')} · Difficulty: ${activeResumable.currentDifficulty}`}
-          actionLabel="Resume Interview"
-          onAction={() => {
-            setActiveSession(activeResumable);
-            setRoomPane('conversation');
-          }}
+          actionLabel="Rejoin Live Room"
+          onAction={() => openGreenRoom({ resumeExisting: activeResumable })}
         />
       )}
 
@@ -896,7 +636,6 @@ export const AIInterviewStudioDashboard: React.FC = () => {
       {topTab === 'studio' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Domain, Specialization, Mode & Experience Configurator */}
             <div className="lg:col-span-7 m-surface rounded-3xl p-6 sm:p-7 space-y-5">
               <div className="space-y-1 border-b border-[var(--border-subtle)] pb-3">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
@@ -1016,26 +755,21 @@ export const AIInterviewStudioDashboard: React.FC = () => {
                     onChange={(e) => setVoiceEnabled(e.target.checked)}
                     className="accent-[var(--accent-olive)]"
                   />
-                  <span>Enable Real-Time Voice Interviewer (Spoken Prompts + Live Mic)</span>
+                  <span>Enable Ananya’s Spoken Indian-English Voice</span>
                 </label>
 
                 <button
                   type="button"
                   disabled={launchingSession}
-                  onClick={() => void handleStartSession()}
+                  onClick={() => openGreenRoom({})}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
-                  {launchingSession ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Play className="w-4 h-4" />
-                  )}
-                  <span>Start Interview Session</span>
+                  <Video className="w-4 h-4" />
+                  <span>Open Green Room &amp; Start</span>
                 </button>
               </div>
             </div>
 
-            {/* Domain Capabilities Summary */}
             <aside className="lg:col-span-5 m-surface rounded-3xl p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-[var(--accent-olive-strong)]" />
@@ -1134,11 +868,11 @@ export const AIInterviewStudioDashboard: React.FC = () => {
                       onClick={() => {
                         setCompanyId(comp.id);
                         setInterviewMode('company_specific');
-                        void handleStartSession('company_specific', comp.id);
+                        openGreenRoom({ overrideMode: 'company_specific', overrideCompanyId: comp.id });
                       }}
                       className="w-full py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                     >
-                      Simulate {comp.name} Round
+                      Simulate {comp.name} Live Round
                     </button>
                   </div>
                 );
@@ -1168,9 +902,7 @@ export const AIInterviewStudioDashboard: React.FC = () => {
             <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--accent-olive)] cursor-pointer transition-colors">
               <Upload className="w-5 h-5 text-[var(--accent-olive-strong)]" />
               <span className="text-[13px] font-medium text-[var(--text-primary)]">
-                {analyzingResume
-                  ? 'Analyzing Resume...'
-                  : 'Choose PDF / TXT / MD Resume File'}
+                {analyzingResume ? 'Analyzing Resume...' : 'Choose PDF / TXT / MD Resume File'}
               </span>
               <input
                 type="file"
@@ -1198,19 +930,13 @@ export const AIInterviewStudioDashboard: React.FC = () => {
               disabled={analyzingResume || resumeTextDraft.trim().length < 30}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
             >
-              {analyzingResume ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Sparkles className="w-4 h-4" />
-              )}
+              {analyzingResume ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               <span>Analyze &amp; Personalize Questions</span>
             </button>
           </form>
 
           <div className="lg:col-span-6 m-surface rounded-3xl p-6 space-y-4">
-            <h3 className="font-display text-[18px] font-semibold">
-              Extracted Resume Intelligence
-            </h3>
+            <h3 className="font-display text-[18px] font-semibold">Extracted Resume Intelligence</h3>
             {!parsedResume ? (
               <StateBanner
                 type="empty"
@@ -1231,10 +957,10 @@ export const AIInterviewStudioDashboard: React.FC = () => {
                   <button
                     type="button"
                     disabled={launchingSession}
-                    onClick={() => void handleStartSession('resume_based')}
+                    onClick={() => openGreenRoom({ overrideMode: 'resume_based' })}
                     className="px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
                   >
-                    Start Resume Interview
+                    Start Resume Video Interview
                   </button>
                 </div>
 
@@ -1296,7 +1022,6 @@ export const AIInterviewStudioDashboard: React.FC = () => {
       {/* ==================== TAB 3: SESSION HISTORY & CROSS-DISCIPLINE PROGRESS ==================== */}
       {topTab === 'history' && (
         <div className="space-y-6">
-          {/* Progress Breakdown by Domain & Mode */}
           {(historyData?.analytics.domainProgress.length ||
             historyData?.analytics.modeProgress.length) ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1348,7 +1073,6 @@ export const AIInterviewStudioDashboard: React.FC = () => {
             </div>
           ) : null}
 
-          {/* Filters & Saved Session List */}
           <div className="m-surface rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-display text-[17px] font-semibold">
               Saved Interview Sessions ({historyData?.sessions.length ?? 0})
@@ -1430,13 +1154,10 @@ export const AIInterviewStudioDashboard: React.FC = () => {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            setActiveSession(s);
-                            setRoomPane('conversation');
-                          }}
+                          onClick={() => openGreenRoom({ resumeExisting: s })}
                           className="px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[var(--accent-olive)] text-[#FCFBF8] cursor-pointer"
                         >
-                          Resume
+                          Rejoin Live Room
                         </button>
                       )}
                     </div>

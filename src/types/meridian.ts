@@ -1570,6 +1570,7 @@ export interface InterviewTurnRubric {
 
 export interface InterviewTurnItem {
   turnNumber: number;
+  stage?: 'introduction' | 'core_technical' | 'adaptive_followup' | 'closing';
   difficulty: ArenaDifficulty;
   questionPrompt: string;
   promptSource: string;

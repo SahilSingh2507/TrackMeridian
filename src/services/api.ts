@@ -1189,4 +1189,17 @@ export const meridianApi = {
       method: 'POST',
       body: JSON.stringify({}),
     }),
+
+  synthesizeInterviewSpeech: (text: string) =>
+    request<{
+      mode: 'audio_base64' | 'browser_speech';
+      provider?: string;
+      mimeType?: string;
+      audioBase64?: string;
+      preferredLang?: string;
+      voicePersona?: string;
+    }>('/api/interview/tts', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
 };

@@ -208,6 +208,80 @@ export async function handleInterviewRoutes({
     });
   }
 
+  // 2b. AI Text-to-Speech Synthesis (OpenAI / ElevenLabs when configured, or clean browser en-IN voice handoff)
+  if (method === 'POST' && pathname === '/api/interview/tts') {
+    const body = await readJsonBody(req);
+    const text = String(body.text || '').trim().slice(0, 1500);
+    if (!text) return sendJson(res, 400, { error: 'Text is required for TTS.' });
+
+    const elevenKey = process.env.ELEVENLABS_API_KEY;
+    const elevenVoiceId = process.env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM';
+    if (elevenKey) {
+      try {
+        const ttsRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(elevenVoiceId)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'xi-api-key': elevenKey,
+            Accept: 'audio/mpeg',
+          },
+          body: JSON.stringify({
+            text,
+            model_id: 'eleven_multilingual_v2',
+            voice_settings: { stability: 0.55, similarity_boost: 0.78 },
+          }),
+        });
+        if (ttsRes.ok) {
+          const buf = Buffer.from(await ttsRes.arrayBuffer());
+          return sendJson(res, 200, {
+            mode: 'audio_base64',
+            provider: 'elevenlabs',
+            mimeType: 'audio/mpeg',
+            audioBase64: buf.toString('base64'),
+          });
+        }
+      } catch {
+        // Fall through cleanly
+      }
+    }
+
+    const openaiKey = process.env.OPENAI_API_KEY;
+    if (openaiKey) {
+      try {
+        const ttsRes = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openaiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini-tts',
+            voice: 'nova',
+            input: text,
+            instructions: 'Speak in warm, polite, clear, fluent English with a natural educated Indian accent, measured conversational cadence.',
+          }),
+        });
+        if (ttsRes.ok) {
+          const buf = Buffer.from(await ttsRes.arrayBuffer());
+          return sendJson(res, 200, {
+            mode: 'audio_base64',
+            provider: 'openai_tts',
+            mimeType: 'audio/mpeg',
+            audioBase64: buf.toString('base64'),
+          });
+        }
+      } catch {
+        // Fall through cleanly
+      }
+    }
+
+    return sendJson(res, 200, {
+      mode: 'browser_speech',
+      preferredLang: 'en-IN',
+      voicePersona: 'Ananya (Indian English Female)',
+    });
+  }
+
   // 3. List Sessions & Cross-Discipline History Analytics
   if (method === 'GET' && pathname === '/api/interview/sessions') {
     const domainFilter = urlObj.searchParams.get('domainId') || 'all';
@@ -296,6 +370,9 @@ export async function handleInterviewRoutes({
     const userProjects = db
       .prepare('SELECT name, tagline, stack_json FROM user_projects WHERE user_id = ? ORDER BY created_at DESC LIMIT 3')
       .all(userId);
+    const profileRow = db
+      .prepare('SELECT full_name FROM user_profiles WHERE user_id = ?')
+      .get(userId);
 
     const setup = await buildSessionSetupContext({
       domainId,
@@ -306,6 +383,7 @@ export async function handleInterviewRoutes({
       companyId,
       resumeParsed,
       userProjects,
+      candidateName: profileRow?.full_name || '',
     });
 
     const id = `isess-${crypto.randomUUID()}`;
@@ -313,6 +391,7 @@ export async function handleInterviewRoutes({
     const initialTurns = [
       {
         turnNumber: 1,
+        stage: 'introduction',
         difficulty: setup.initialDifficulty,
         questionPrompt: setup.openingPrompt,
         promptSource: setup.promptSource,
@@ -322,6 +401,10 @@ export async function handleInterviewRoutes({
         createdAt: now,
       },
     ];
+    const wbPayload = {
+      ...(setup.whiteboard || {}),
+      coreTechnicalQuestion: setup.coreTechnicalQuestion,
+    };
 
     db.prepare(`
       INSERT INTO interview_studio_sessions (
@@ -349,7 +432,7 @@ export async function handleInterviewRoutes({
       voiceEnabled ? 1 : 0,
       JSON.stringify(initialTurns),
       JSON.stringify(setup.practical || {}),
-      JSON.stringify(setup.whiteboard || {}),
+      JSON.stringify(wbPayload),
       setup.promptSource,
       now,
       now
@@ -425,6 +508,7 @@ export async function handleInterviewRoutes({
       if (turns.length < 6) {
         turns.push({
           turnNumber: turns.length + 1,
+          stage: evalRes.nextStage || 'adaptive_followup',
           difficulty: evalRes.nextDifficulty,
           questionPrompt: evalRes.nextQuestion,
           promptSource: evalRes.evaluationSource,

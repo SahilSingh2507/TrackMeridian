@@ -304,11 +304,13 @@ export async function buildSessionSetupContext({
   companyId,
   resumeParsed,
   userProjects = [],
+  candidateName = '',
 }) {
   const blueprint = DOMAIN_INTERVIEW_BLUEPRINTS[domainId] || DOMAIN_INTERVIEW_BLUEPRINTS['cat-cs-software'];
   const initialDifficulty = getInitialDifficultyForLevel(experienceLevel);
   const company = COMPANY_INTERVIEW_PROFILES.find((c) => c.id === companyId) || null;
   const roleLabel = targetRole || specializationName || `${blueprint.domainName} Engineer`;
+  const firstName = String(candidateName || '').trim().split(/\s+/)[0] || 'there';
 
   // Select practical exercise
   let practical = null;
@@ -350,38 +352,49 @@ export async function buildSessionSetupContext({
     }
   }
 
-  // Opening prompt calibration
+  // Turn 1: Warm, welcoming Introduction & Calibration from Ananya (Principal Engineering Interviewer)
   let openingPrompt = '';
   let promptSource = 'domain_blueprint';
+  const greetingPrefix = `Hello ${firstName}, welcome to the MERIDIAN Interview Studio. I'm Ananya, and I'll be conducting your ${roleLabel} interview today.`;
 
   if (interviewMode === 'resume_based' && resumeParsed?.tailoredQuestions?.length) {
-    openingPrompt = `Resume-Calibrated Opening (${roleLabel}): ${resumeParsed.tailoredQuestions[0]}`;
+    openingPrompt = `${greetingPrefix} I've reviewed your resume in ${blueprint.domainName}. To begin, could you briefly introduce yourself and walk me through the hands-on project or tool you're most proud of?`;
     promptSource = 'resume_personalized';
   } else if (interviewMode === 'company_specific' && company) {
-    openingPrompt = `${company.openingPrompt} (Tailored for ${roleLabel}, ${experienceLevel}).`;
+    openingPrompt = `${greetingPrefix} Today's session is modeled on ${company.name} (${company.companyType}). Before we dive into technical rounds, tell me briefly about your engineering background and what excites you about solving problems at ${company.name}.`;
     promptSource = 'company_simulation';
-  } else if (interviewMode === 'behavioral') {
-    openingPrompt = `Behavioral & Engineering Ethics (${blueprint.domainName} · ${roleLabel}): Tell me about a time a technical design, safety margin, or test result you uncovered conflicted with a deadline or stakeholder preference. How did you communicate the risk and resolve it?`;
-  } else if (interviewMode === 'hr') {
-    openingPrompt = `HR & Engineering Fit (${roleLabel}): What drew you to ${specializationName || blueprint.domainName}, how do you stay sharp on standards like ${blueprint.standards[0]}, and what kind of engineering environment helps you do your best work?`;
-  } else if (interviewMode === 'project_based' && userProjects.length > 0) {
-    const proj = userProjects[0];
-    openingPrompt = `Project Defense (${proj.name}): Walk me through the core engineering architecture, constraints, and verification metrics of "${proj.name}" (${proj.tagline}). Which design trade-off would you revisit today?`;
   } else {
-    const modePrompts = blueprint.promptsByMode[interviewMode] || blueprint.promptsByMode.technical;
-    openingPrompt = modePrompts[initialDifficulty] || modePrompts.Intermediate;
+    openingPrompt = `${greetingPrefix} Take a deep breath and settle in. To start, could you briefly introduce your engineering focus in ${specializationName || blueprint.domainName} and share one real project or technical problem you enjoyed working on recently?`;
   }
 
   // Optional Live AI enhancement of opening prompt
   const aiOpening = await callLiveAIJson({
-    systemPrompt: `You are an expert ${blueprint.domainName} interviewer (${roleLabel}, ${initialDifficulty} difficulty). Create 1 crisp, authentic opening interview question with NO generic filler.`,
-    userPrompt: `Mode: ${interviewMode}\nCompany: ${company ? company.name : 'General Industry'}\nSpecialization: ${specializationName || blueprint.domainName}\nStandards: ${blueprint.standards.join(', ')}\nResume context: ${resumeParsed ? (resumeParsed.skills || []).slice(0, 6).join(', ') : 'None'}\n\nReturn JSON: { "openingPrompt": string }`,
+    systemPrompt: `You are Ananya, a warm, polite, confident Indian female Principal Engineer interviewing ${firstName} for ${roleLabel} (${blueprint.domainName}, ${initialDifficulty} level). Create a natural spoken greeting + opening introduction question (2–3 sentences).`,
+    userPrompt: `Mode: ${interviewMode}\nCompany: ${company ? company.name : 'General Industry'}\nSpecialization: ${specializationName || blueprint.domainName}\nResume context: ${resumeParsed ? (resumeParsed.skills || []).slice(0, 6).join(', ') : 'None'}\n\nReturn JSON: { "openingPrompt": string }`,
     maxTokens: 250,
   });
 
   if (aiOpening?.data?.openingPrompt) {
     openingPrompt = String(aiOpening.data.openingPrompt).trim();
     promptSource = aiOpening.provider;
+  }
+
+  // Precompute Turn 2 Core Technical Question so Turn 1 -> Turn 2 transitions smoothly
+  let coreTechnicalQuestion = '';
+  if (interviewMode === 'resume_based' && resumeParsed?.tailoredQuestions?.length) {
+    coreTechnicalQuestion = resumeParsed.tailoredQuestions[0];
+  } else if (interviewMode === 'company_specific' && company) {
+    coreTechnicalQuestion = company.openingPrompt;
+  } else if (interviewMode === 'behavioral') {
+    coreTechnicalQuestion = `Tell me about a time a technical design, safety margin, or test result you uncovered conflicted with a deadline or stakeholder preference. How did you communicate the risk and resolve it?`;
+  } else if (interviewMode === 'hr') {
+    coreTechnicalQuestion = `What drew you to ${specializationName || blueprint.domainName}, how do you stay sharp on standards like ${blueprint.standards[0]}, and how do you handle pressure during tight project timelines?`;
+  } else if (interviewMode === 'project_based' && userProjects.length > 0) {
+    const proj = userProjects[0];
+    coreTechnicalQuestion = `Let's examine your project "${proj.name}" (${proj.tagline}). Walk me through its core engineering architecture, constraints, and how you validated performance or safety.`;
+  } else {
+    const modePrompts = blueprint.promptsByMode[interviewMode] || blueprint.promptsByMode.technical;
+    coreTechnicalQuestion = modePrompts[initialDifficulty] || modePrompts.Intermediate;
   }
 
   const whiteboard = {
@@ -398,6 +411,7 @@ export async function buildSessionSetupContext({
     initialDifficulty,
     company,
     openingPrompt,
+    coreTechnicalQuestion,
     promptSource,
     practical,
     whiteboard,
@@ -417,11 +431,15 @@ export async function evaluateTurnAndGenerateFollowUp({
   const currentDiff = session.current_difficulty || 'Intermediate';
 
   // Try Live AI evaluation first when API key exists
+  const nextTurnNumAi = turnNumber + 1;
+  const aiNextStage =
+    nextTurnNumAi === 2 ? 'core_technical' : nextTurnNumAi >= 5 ? 'closing' : 'adaptive_followup';
+
   const aiEval = await callLiveAIJson({
     systemPrompt:
-      `You are a senior ${blueprint.domainName} interviewer evaluating a candidate for "${session.target_role || session.specialization_name || blueprint.domainName}" (${currentDiff} level, mode: ${session.interview_mode}). ` +
+      `You are Ananya, a warm, polite, confident Indian female Principal Engineer interviewing a candidate for "${session.target_role || session.specialization_name || blueprint.domainName}" (${currentDiff} level, mode: ${session.interview_mode}, stage: ${aiNextStage}). ` +
       `Grade strictly on technical accuracy, engineering concepts/standards (${blueprint.standards.join(', ')}), problem-solving trade-offs, communication clarity, answer structure, and practical understanding. ` +
-      `Also generate a natural, adaptive follow-up question probing gaps or pushing deeper.`,
+      `Speak naturally with polite acknowledgement and generate a relevant, spoken-style follow-up question.`,
     userPrompt:
       `Turn #${turnNumber}\nQuestion asked: ${questionPrompt}\nCandidate answer: ${answerText}\n` +
       `Resume skills (if any): ${(resumeParsed?.skills || []).join(', ')}\n\n` +
@@ -454,6 +472,7 @@ export async function evaluateTurnAndGenerateFollowUp({
       missedConcepts: (aiEval.data.missedConcepts || []).slice(0, 6),
       feedback: String(aiEval.data.feedback || ''),
       nextDifficulty,
+      nextStage: aiNextStage,
       nextQuestion: String(aiEval.data.nextQuestion).trim(),
     };
   }
@@ -534,25 +553,41 @@ export async function evaluateTurnAndGenerateFollowUp({
     feedbackParts.push(`Adaptive difficulty stepped DOWN to ${nextDifficulty} to reinforce fundamentals.`);
   }
 
-  // Build adaptive follow-up question
+  // Build natural conversational transition + adaptive follow-up question by interview stage
+  const nextTurnNum = turnNumber + 1;
+  const nextStage =
+    nextTurnNum === 2
+      ? 'core_technical'
+      : nextTurnNum >= 5
+        ? 'closing'
+        : 'adaptive_followup';
+
   let nextQuestion = '';
   const probeConcept = missedDomainKeywords[0] || blueprint.coreSubjects[turnNumber % blueprint.coreSubjects.length];
-  if (session.interview_mode === 'behavioral' || session.interview_mode === 'hr') {
+
+  if (turnNumber === 1) {
+    const storedCore = JSON.parse(session.whiteboard_json || '{}')?.coreTechnicalQuestion;
+    const modePool = blueprint.promptsByMode[session.interview_mode] || blueprint.promptsByMode.technical;
+    const coreQ = storedCore || modePool[nextDifficulty] || modePool.Intermediate;
+    nextQuestion = `Thank you for that clear introduction. Let's move into the core engineering round now. ${coreQ}`;
+  } else if (nextStage === 'closing') {
+    nextQuestion = `We're approaching the closing segment of our interview. Reflecting on ${blueprint.domainName} and ${blueprint.standards[0]}, tell me about a time you had to defend a critical engineering assumption under uncertainty, or any questions you'd like to discuss before we wrap up.`;
+  } else if (session.interview_mode === 'behavioral' || session.interview_mode === 'hr') {
     nextQuestion =
-      turnNumber === 1
-        ? 'Thank you. Going one layer deeper—what measurable outcome or engineering metric changed because of your action, and what would you do differently next time?'
-        : 'How did you align teammates or senior engineers who held a conflicting technical opinion, and what did you document afterward?';
-  } else if (session.interview_mode === 'resume_based' && resumeParsed?.tailoredQuestions?.[turnNumber]) {
-    nextQuestion = resumeParsed.tailoredQuestions[turnNumber];
+      turnNumber === 2
+        ? 'Thank you. Going one layer deeper—what measurable engineering outcome changed because of your decision, and how did you verify it afterward?'
+        : 'How did you align teammates or senior engineers who held a conflicting view, and what standard or process did you put in place afterward?';
+  } else if (session.interview_mode === 'resume_based' && resumeParsed?.tailoredQuestions?.[turnNumber - 1]) {
+    nextQuestion = `That's helpful context. Looking at another item from your resume: ${resumeParsed.tailoredQuestions[turnNumber - 1]}`;
   } else if (delta > 0) {
-    nextQuestion = `Strong explanation. Pushing to ${nextDifficulty} level: suppose operating load or scale increases 2.5× under worst-case environmental/boundary conditions—how do "${probeConcept}" and ${blueprint.standards[0]} margins constrain your design?`;
+    nextQuestion = `Great clarity on that. Let's step up to ${nextDifficulty} level: suppose operating load or scale increases 2.5× under worst-case conditions—how do "${probeConcept}" and ${blueprint.standards[0]} margins constrain your design?`;
   } else if (delta < 0) {
-    nextQuestion = `Let's ground the fundamentals at ${nextDifficulty} level: starting from first principles, how does "${probeConcept}" influence stability, safety margin, or correctness here?`;
+    nextQuestion = `I appreciate your perspective. Let's look at this from first principles at ${nextDifficulty} level: how does "${probeConcept}" govern stability, safety margin, or correctness in this scenario?`;
   } else {
     const modePool = blueprint.promptsByMode[session.interview_mode] || blueprint.promptsByMode.core_subjects;
     nextQuestion =
-      turnNumber === 1
-        ? `Follow-up: How would you verify this using ${blueprint.tools[0]} and a quick hand check, especially regarding "${probeConcept}"?`
+      turnNumber === 2
+        ? `Good explanation. As a follow-up, how would you verify that behavior using ${blueprint.tools[0]} and a quick hand calculation—specifically watching "${probeConcept}"?`
         : modePool[nextDifficulty] || modePool.Intermediate;
   }
 
@@ -564,6 +599,7 @@ export async function evaluateTurnAndGenerateFollowUp({
     missedConcepts: missedDomainKeywords.slice(0, 4),
     feedback: feedbackParts.join(' '),
     nextDifficulty,
+    nextStage,
     nextQuestion,
   };
 }
