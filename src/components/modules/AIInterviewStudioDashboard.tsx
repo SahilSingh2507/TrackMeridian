@@ -414,52 +414,59 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
 
   return (
     <div className="space-y-6 animate-fade-up">
-      {/* Studio Header */}
-      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-olive-strong)]">
-                MERIDIAN Real-Time AI Interview Room
+      {/* Studio Hero Banner */}
+      <div className="interview-room-theme rounded-3xl overflow-hidden border border-[#DFBE7D]/30 bg-[#141517] shadow-[0_18px_48px_rgba(0,0,0,0.42)]">
+        <div className="relative w-full overflow-hidden">
+          <img
+            src="/images/ai-interview-studio-hero.jpg"
+            alt="MERIDIAN AI Interview Studio — Multidisciplinary Engineering Interview Workspace"
+            loading="eager"
+            className="w-full h-auto aspect-[1672/941] object-cover block select-none"
+          />
+          <button
+            type="button"
+            aria-label="Start Interview"
+            disabled={launchingSession}
+            onClick={() => openGreenRoom({})}
+            className="absolute left-[3.4%] top-[45.8%] w-[15.8%] h-[7.8%] rounded-xl bg-transparent hover:bg-[#DFBE7D]/10 hover:ring-2 hover:ring-[#DFBE7D]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFBE7D] disabled:opacity-50 cursor-pointer transition"
+          />
+          <button
+            type="button"
+            aria-label={parsedResume ? 'Update Resume' : 'Upload Resume'}
+            onClick={() => setTopTab('resume')}
+            className="absolute left-[20.4%] top-[45.8%] w-[15.3%] h-[7.8%] rounded-xl bg-transparent hover:bg-[#DFBE7D]/10 hover:ring-2 hover:ring-[#DFBE7D]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFBE7D] cursor-pointer transition"
+          />
+        </div>
+        <div className="px-5 py-3 bg-[#151714]/95 border-t border-[#DFBE7D]/25 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#DFBE7D]">
+              MERIDIAN Real-Time AI Interview Room
+            </span>
+            {config?.aiCapabilities.providerLabel && (
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#A855F7]/15 border border-[#A855F7]/30 text-[#F3EDE2]">
+                {config.aiCapabilities.providerLabel}
               </span>
-              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
-                {config?.aiCapabilities.providerLabel}
-              </span>
-            </div>
-            <h2 className="font-display text-[24px] sm:text-[29px] font-semibold leading-tight text-[var(--text-primary)]">
-              Live Video Interviews with Tanya Across Every Engineering Discipline
-            </h2>
-            <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] max-w-2xl">
-              Step into a realistic video interview room with synchronized voice, live speech-to-text, camera preview, adaptive follow-ups, coding/numerical labs, and engineering whiteboards.
-            </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={launchingSession}
               onClick={() => openGreenRoom({})}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold bg-gradient-to-r from-[#DFBE7D] to-[#C89D54] text-[#141517] hover:brightness-105 disabled:opacity-50 cursor-pointer transition"
             >
               <Video className="w-4 h-4" />
-              <span>Join Live Interview Room</span>
+              <span>Start Interview</span>
             </button>
             <button
               type="button"
               onClick={() => setTopTab('resume')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)] cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[#1E2023] border border-[#DFBE7D]/30 text-[#F5EFE6] hover:border-[#DFBE7D]/60 cursor-pointer transition"
             >
-              <Upload className="w-4 h-4 text-[var(--accent-olive-strong)]" />
+              <Upload className="w-4 h-4 text-[#DFBE7D]" />
               <span>{parsedResume ? 'Update Resume' : 'Upload Resume'}</span>
             </button>
           </div>
-        </div>
-        <div className="lg:col-span-5 min-h-[210px] lg:min-h-[245px] bg-[var(--bg-surface-muted)] flex items-center justify-center overflow-hidden">
-          <img
-            src="/images/ai-interview-studio.gif"
-            alt="Animated MERIDIAN AI Interview Studio session"
-            loading="eager"
-            className="w-full h-full object-contain block"
-          />
         </div>
       </div>
 

@@ -16,7 +16,7 @@ const MODULE_VISUALS: Partial<Record<ModuleId, { src: string; kind: FeatureVisua
   skills: { src: '/images/skill-intelligence.jpg', kind: 'skills' },
   learning: { src: '/images/learning-library.jpg', kind: 'learning' },
   practice: { src: '/images/practice-arena-redesigned.jpg', kind: 'practice' },
-  interview: { src: '/images/interview-studio.jpg', kind: 'interview' },
+  interview: { src: '/images/ai-interview-studio-hero.jpg', kind: 'interview' },
   projects: { src: '/images/project-lab.jpg', kind: 'projects' },
   placements: { src: '/images/workplace-hub.jpg', kind: 'placements' },
   passport: { src: '/images/passport-crest.jpg', kind: 'passport' },
@@ -27,7 +27,7 @@ const MODULE_VISUALS: Partial<Record<ModuleId, { src: string; kind: FeatureVisua
 const CUSTOM_CARD_VISUALS: Partial<Record<ModuleId, string>> = {
   skills: '/images/skill-intelligence.gif',
   learning: '/images/learning-hub.gif',
-  interview: '/images/ai-interview-studio.gif',
+  interview: '/images/ai-interview-studio-hero.jpg',
   projects: '/images/project-intelligence-lab.gif',
   placements: '/images/placement-hub.gif',
   passport: '/images/career-passport-hero.jpg',
@@ -186,10 +186,18 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                   isSelecting ? 'm-card-selecting' : ''
                 }`}
               >
-                {ws.id === 'practice' ? (
-                  <div className="h-40 w-full bg-[#1C1E1A] flex items-center justify-center overflow-hidden">
+                {ws.id === 'practice' || ws.id === 'interview' ? (
+                  <div
+                    className={`h-40 w-full flex items-center justify-center overflow-hidden ${
+                      ws.id === 'interview' ? 'bg-[#141517]' : 'bg-[#1C1E1A]'
+                    }`}
+                  >
                     <img
-                      src="/images/practice-arena-redesigned.jpg"
+                      src={
+                        ws.id === 'interview'
+                          ? '/images/ai-interview-studio-hero.jpg'
+                          : '/images/practice-arena-redesigned.jpg'
+                      }
                       alt={ws.label}
                       className="w-full h-full object-cover block transition-transform duration-700 ease-out group-hover:scale-[1.025]"
                     />
