@@ -892,6 +892,43 @@ function createSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_activity_events_user_date ON user_activity_events(user_id, occurred_at DESC);
     CREATE INDEX IF NOT EXISTS idx_user_certs_user ON user_certifications(user_id, completed_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_interview_resumes (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      file_name TEXT NOT NULL DEFAULT '',
+      raw_text TEXT NOT NULL DEFAULT '',
+      parsed_json TEXT NOT NULL DEFAULT '{}',
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interview_studio_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      domain_id TEXT NOT NULL,
+      domain_name TEXT NOT NULL,
+      specialization_id TEXT NOT NULL DEFAULT '',
+      specialization_name TEXT NOT NULL DEFAULT '',
+      target_role TEXT NOT NULL DEFAULT '',
+      experience_level TEXT NOT NULL DEFAULT 'Entry-Level',
+      interview_mode TEXT NOT NULL,
+      company_id TEXT NOT NULL DEFAULT '',
+      company_name TEXT NOT NULL DEFAULT '',
+      initial_difficulty TEXT NOT NULL DEFAULT 'Intermediate',
+      current_difficulty TEXT NOT NULL DEFAULT 'Intermediate',
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'completed')),
+      voice_enabled INTEGER NOT NULL DEFAULT 0,
+      turns_json TEXT NOT NULL DEFAULT '[]',
+      practical_json TEXT NOT NULL DEFAULT '{}',
+      whiteboard_json TEXT NOT NULL DEFAULT '{}',
+      report_json TEXT NOT NULL DEFAULT '{}',
+      evaluation_source TEXT NOT NULL DEFAULT 'meridian_rubric_engine',
+      overall_score INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT NOT NULL,
+      completed_at TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_interview_studio_user ON interview_studio_sessions(user_id, started_at DESC);
   `);
 }
 

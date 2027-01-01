@@ -1077,4 +1077,116 @@ export const meridianApi = {
     params.set('offsetMinutes', String(new Date().getTimezoneOffset()));
     return request<PassportActivityReport>(`/api/passport/activity?${params.toString()}`);
   },
+
+  // Multidisciplinary AI Interview Studio
+  getInterviewConfig: () => request<import('../types/meridian').InterviewStudioConfig>('/api/interview/config'),
+
+  analyzeInterviewResume: (payload: {
+    fileName?: string;
+    contentBase64?: string;
+    resumeText?: string;
+  }) =>
+    request<{
+      fileName: string;
+      parsed: import('../types/meridian').ParsedResumeProfile;
+      updatedAt: string;
+    }>('/api/interview/resume/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getInterviewSessions: (filters?: { domainId?: string; mode?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.domainId) params.set('domainId', filters.domainId);
+    if (filters?.mode) params.set('mode', filters.mode);
+    const qs = params.toString();
+    return request<import('../types/meridian').InterviewSessionsHistoryResponse>(
+      `/api/interview/sessions${qs ? `?${qs}` : ''}`
+    );
+  },
+
+  createInterviewSession: (payload: {
+    domainId: string;
+    specializationId?: string;
+    specializationName?: string;
+    targetRole?: string;
+    experienceLevel?: string;
+    interviewMode: string;
+    companyId?: string;
+    voiceEnabled?: boolean;
+  }) =>
+    request<{ session: import('../types/meridian').InterviewStudioSession }>('/api/interview/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getInterviewSession: (sessionId: string) =>
+    request<{ session: import('../types/meridian').InterviewStudioSession }>(
+      `/api/interview/sessions/${sessionId}`
+    ),
+
+  submitInterviewTurn: (
+    sessionId: string,
+    payload: { answerText: string; answerViaVoice?: boolean }
+  ) =>
+    request<{
+      session: import('../types/meridian').InterviewStudioSession;
+      turnEvaluation: {
+        evaluationSource: string;
+        scores: import('../types/meridian').InterviewTurnRubric;
+        turnScore: number;
+        demonstratedConcepts: string[];
+        missedConcepts: string[];
+        feedback: string;
+        nextDifficulty: import('../types/meridian').ArenaDifficulty;
+        nextQuestion: string;
+      };
+    }>(`/api/interview/sessions/${sessionId}/turn`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  runOrSubmitInterviewPractical: (
+    sessionId: string,
+    action: 'run' | 'submit',
+    payload: {
+      language?: string;
+      code?: string;
+      customInput?: string;
+      numericAnswer?: string;
+      derivationNotes?: string;
+    }
+  ) =>
+    request<{
+      session: import('../types/meridian').InterviewStudioSession;
+      practicalEvaluation: import('../types/meridian').InterviewPracticalEvaluation;
+    }>(`/api/interview/sessions/${sessionId}/practical/${action}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  evaluateInterviewWhiteboard: (
+    sessionId: string,
+    payload: {
+      nodes: import('../types/meridian').InterviewWhiteboardNode[];
+      edges: import('../types/meridian').InterviewWhiteboardEdge[];
+      notes: string;
+    }
+  ) =>
+    request<{
+      session: import('../types/meridian').InterviewStudioSession;
+      whiteboardEvaluation: import('../types/meridian').InterviewWhiteboardEvaluation;
+    }>(`/api/interview/sessions/${sessionId}/whiteboard`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  completeInterviewSession: (sessionId: string) =>
+    request<{
+      session: import('../types/meridian').InterviewStudioSession;
+      report: import('../types/meridian').InterviewDetailedReport;
+    }>(`/api/interview/sessions/${sessionId}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
 };

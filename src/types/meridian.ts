@@ -1458,3 +1458,270 @@ export interface PassportActivityReport {
   };
   days: Record<string, PassportActivityDay>;
 }
+
+// ==================== MULTIDISCIPLINARY AI INTERVIEW STUDIO ====================
+export interface InterviewDomainSpecialization {
+  id: string;
+  name: string;
+  coreSkills: string[];
+  targetRoles: string[];
+  summary: string;
+}
+
+export interface InterviewWhiteboardNode {
+  id: string;
+  type: string;
+  label: string;
+  x: number;
+  y: number;
+  spec?: string;
+}
+
+export interface InterviewWhiteboardEdge {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface InterviewDomainBlueprint {
+  domainId: string;
+  domainName: string;
+  practicalType: 'coding' | 'numerical';
+  whiteboardKind: string;
+  standards: string[];
+  coreSubjects: string[];
+  tools: string[];
+  rubricWeights: {
+    technicalAccuracy: string;
+    engineeringConcepts: string;
+    problemSolving: string;
+    practicalUnderstanding: string;
+  };
+  whiteboard: {
+    title: string;
+    prompt: string;
+    nodePalette: { type: string; label: string; color: string }[];
+  };
+  specializations: InterviewDomainSpecialization[];
+}
+
+export interface InterviewCompanyProfile {
+  id: string;
+  name: string;
+  companyType: string;
+  domains: string[];
+  rounds: string[];
+  emphasis: string;
+  openingPrompt: string;
+}
+
+export interface ParsedResumeProfile {
+  analysisSource: string;
+  detectedDomainId: string;
+  detectedDomainName: string;
+  specialization: string;
+  education: string[];
+  skills: string[];
+  tools: string[];
+  projects: { name: string; summary: string }[];
+  experienceHighlights: string[];
+  tailoredQuestions: string[];
+}
+
+export interface InterviewStudioConfig {
+  domains: InterviewDomainBlueprint[];
+  interviewModes: { id: string; label: string; description: string }[];
+  experienceLevels: { id: string; label: string; defaultDifficulty: ArenaDifficulty }[];
+  companies: InterviewCompanyProfile[];
+  runtimes: Record<string, LanguageRuntimeInfo>;
+  personalization: {
+    recommendedDomainId: string;
+    department: string;
+    branch: string;
+    primaryRoadmap: {
+      id: string;
+      title: string;
+      targetRole: string;
+      specializationId: string;
+      experienceLevel: string;
+    } | null;
+    projects: { id: string; name: string; tagline: string; stack: string[] }[];
+  };
+  savedResume: {
+    fileName: string;
+    parsed: ParsedResumeProfile | null;
+    updatedAt: string;
+  } | null;
+  aiCapabilities: {
+    liveAiConfigured: boolean;
+    providerLabel: string;
+  };
+}
+
+export interface InterviewTurnRubric {
+  technicalAccuracy: number;
+  engineeringConcepts: number;
+  problemSolving: number;
+  communicationClarity: number;
+  answerStructure: number;
+  practicalUnderstanding: number;
+}
+
+export interface InterviewTurnItem {
+  turnNumber: number;
+  difficulty: ArenaDifficulty;
+  questionPrompt: string;
+  promptSource: string;
+  answerText: string;
+  answerViaVoice: boolean;
+  createdAt: string;
+  answeredAt?: string;
+  evaluation: {
+    evaluationSource: string;
+    scores: InterviewTurnRubric;
+    turnScore: number;
+    demonstratedConcepts: string[];
+    missedConcepts: string[];
+    feedback: string;
+  } | null;
+}
+
+export interface InterviewPracticalEvaluation {
+  kind: 'coding' | 'numerical';
+  score: number;
+  passed: boolean;
+  summary: string;
+  evaluation?: CodeEvaluationResponse['evaluation'];
+  submittedValue?: number | null;
+  expectedValue?: number;
+  unit?: string;
+  relativeErrorPct?: number | null;
+  matchedConcepts?: string[];
+  missedConcepts?: string[];
+  solutionSteps?: string;
+}
+
+export interface InterviewWhiteboardEvaluation {
+  evaluationSource: string;
+  score: number;
+  nodeCount: number;
+  edgeCount: number;
+  coveredComponents: string[];
+  missingComponents: string[];
+  strengths: string[];
+  gaps: string[];
+  feedback: string;
+}
+
+export interface InterviewDetailedReport {
+  overallScore: number;
+  readinessBand: string;
+  evaluationSource: string;
+  executiveSummary: string;
+  difficultyProgression: {
+    initial: ArenaDifficulty;
+    final: ArenaDifficulty;
+    turnsCount: number;
+  };
+  rubricBreakdown: InterviewTurnRubric;
+  rubricDescriptors: {
+    technicalAccuracy: string;
+    engineeringConcepts: string;
+    problemSolving: string;
+    practicalUnderstanding: string;
+  };
+  practicalScore: number | null;
+  practicalSummary: string;
+  whiteboardScore: number | null;
+  whiteboardSummary: string;
+  demonstratedConcepts: string[];
+  missedConcepts: string[];
+  strengths: string[];
+  weaknesses: string[];
+  technicalGaps: string[];
+  improvementRoadmap: {
+    step: number;
+    focus: string;
+    action: string;
+    estimatedHours: number;
+  }[];
+  generatedAt: string;
+}
+
+export interface InterviewStudioSession {
+  id: string;
+  domainId: string;
+  domainName: string;
+  specializationId: string;
+  specializationName: string;
+  targetRole: string;
+  experienceLevel: string;
+  interviewMode: string;
+  companyId: string;
+  companyName: string;
+  initialDifficulty: ArenaDifficulty;
+  currentDifficulty: ArenaDifficulty;
+  status: 'active' | 'completed';
+  voiceEnabled: boolean;
+  turns: InterviewTurnItem[];
+  practical: {
+    kind: 'coding' | 'numerical';
+    problemId: string;
+    title: string;
+    topic: string;
+    difficulty: string;
+    problemStatement?: string;
+    constraints?: string[];
+    examples?: { input: string; output: string; explanation?: string }[];
+    supportedLanguages?: string[];
+    starterCode?: Record<string, string>;
+    statement?: string;
+    givens?: string[];
+    unit?: string;
+    formulaHint?: string;
+    submitted: boolean;
+    lastCode?: string;
+    lastLanguage?: string;
+    lastNumericAnswer?: string;
+    lastDerivationNotes?: string;
+    lastEvaluation: InterviewPracticalEvaluation | null;
+  } | null;
+  whiteboard: {
+    kind: string;
+    title: string;
+    prompt: string;
+    nodes: InterviewWhiteboardNode[];
+    edges: InterviewWhiteboardEdge[];
+    notes?: string;
+    evaluation: InterviewWhiteboardEvaluation | null;
+  } | null;
+  report: InterviewDetailedReport | null;
+  evaluationSource: string;
+  overallScore: number;
+  startedAt: string;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface InterviewSessionsHistoryResponse {
+  sessions: InterviewStudioSession[];
+  analytics: {
+    totalCompleted: number;
+    activeCount: number;
+    overallMeanScore: number | null;
+    latestDelta: number | null;
+    domainProgress: {
+      domainId: string;
+      domainName: string;
+      count: number;
+      avgScore: number;
+      bestScore: number;
+    }[];
+    modeProgress: {
+      mode: string;
+      count: number;
+      avgScore: number;
+    }[];
+  };
+}

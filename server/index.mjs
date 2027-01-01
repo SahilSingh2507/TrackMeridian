@@ -23,6 +23,7 @@ import {
 import { generatePersonalizedRoadmap, searchCareerSpecializations } from './roadmapGenerator.mjs';
 import { handleIndustryRoadmapRoutes } from './industryRoadmapRouter.mjs';
 import { handleConnectRoutes } from './connectRouter.mjs';
+import { handleInterviewRoutes } from './interviewRouter.mjs';
 import { formatTeamMemberRow, handleTeamAdminRoutes } from './teamRouter.mjs';
 import { getPassportActivityReport } from './activityTracker.mjs';
 import { PRACTICE_QUESTION_BANK } from './practiceBank.mjs';
@@ -3671,6 +3672,22 @@ async function handleApi(req, res, urlObj) {
   // MERIDIAN Connect (AI Career Opportunity Intelligence Platform)
   if (pathname === '/api/connect' || pathname.startsWith('/api/connect/')) {
     const handled = await handleConnectRoutes({
+      req,
+      res,
+      pathname,
+      method,
+      urlObj,
+      db,
+      userId,
+      readJsonBody,
+      sendJson,
+    });
+    if (handled !== false) return;
+  }
+
+  // MERIDIAN AI Interview Studio (Multidisciplinary Engineering)
+  if (pathname.startsWith('/api/interview/')) {
+    const handled = await handleInterviewRoutes({
       req,
       res,
       pathname,
