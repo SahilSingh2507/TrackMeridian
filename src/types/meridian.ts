@@ -1555,6 +1555,7 @@ export interface InterviewStudioConfig {
   } | null;
   aiCapabilities: {
     liveAiConfigured: boolean;
+    neuralTtsConfigured?: boolean;
     providerLabel: string;
   };
 }

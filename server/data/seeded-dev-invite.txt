@@ -1,4 +1,4 @@
 MERIDIAN Local Development Seed Notice (Do not commit to production)
 Developer Code: MER-FOUNDER-001
-Initial Reusable Login QR Token: Xqowb8RUDlFVjWAyQESPC4KUzjU3Ivmo
+Initial Reusable Login QR Token: Wr_fgW7TUrAVdb70JY7Rv5aHVsYcM_9m
 Generate fresh QR tokens anytime with: node server/cli.mjs create-invite MER-FOUNDER-001

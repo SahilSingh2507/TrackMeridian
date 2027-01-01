@@ -194,10 +194,13 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
     setRequestingPerms(true);
     setPermStatusMsg('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
+        audio: true,
+      });
       setPreviewStream(stream);
-      setCamPermOn(stream.getVideoTracks().length > 0);
-      setMicPermOn(stream.getAudioTracks().length > 0);
+      setCamPermOn(stream.getVideoTracks().some((t) => t.readyState === 'live'));
+      setMicPermOn(stream.getAudioTracks().some((t) => t.readyState === 'live'));
       setPermStatusMsg('Camera & microphone connected. Ready for live interview.');
     } catch {
       try {
@@ -483,21 +486,22 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
             <div className="lg:col-span-6 aspect-video rounded-2xl overflow-hidden bg-[#141517] border border-[#DFBE7D]/35 relative flex items-center justify-center">
-              {previewStream && camPermOn ? (
-                <video
-                  ref={previewVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="w-full h-full object-cover -scale-x-100"
-                />
-              ) : (
-                <div className="text-center space-y-2 p-6">
+              <video
+                ref={previewVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className={`w-full h-full object-cover -scale-x-100 transition-opacity duration-200 ${
+                  previewStream && camPermOn ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+              {(!previewStream || !camPermOn) && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center space-y-2 p-6 bg-[#141517]">
                   <VideoOff className="w-7 h-7 text-[#DFBE7D] mx-auto" />
                   <p className="text-[13px] text-[#CBC6B8]">
                     {requestingPerms
                       ? 'Requesting camera & microphone permission…'
-                      : 'Camera preview off — you can still interview with mic or text fallback.'}
+                      : 'Camera preview off — click Camera On or Retry Permissions.'}
                   </p>
                 </div>
               )}
@@ -512,6 +516,13 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
                   'Grant camera and microphone access so Ananya can hear your spoken answers in real time and show your live self-view.'}
               </p>
 
+              {!config?.aiCapabilities.neuralTtsConfigured && (
+                <div className="p-3 rounded-xl bg-[#272A26]/90 border border-[#DFBE7D]/25 text-[11.5px] text-[#CBC6B8] leading-relaxed">
+                  <span className="font-semibold text-[#DFBE7D]">Indian English Neural Voice Note:</span>{' '}
+                  No cloud neural TTS key is set in <code className="font-mono-tech">.env</code> yet, so browser speech synthesis will be used. For natural Indian English neural voice (e.g., <span className="font-mono-tech">en-IN-NeerjaNeural</span>), configure <code className="font-mono-tech">AZURE_SPEECH_KEY</code>, <code className="font-mono-tech">GOOGLE_TTS_API_KEY</code>, <code className="font-mono-tech">ELEVENLABS_API_KEY</code>, or <code className="font-mono-tech">OPENAI_API_KEY</code> in <code className="font-mono-tech">.env</code>.
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
@@ -521,6 +532,25 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
                 >
                   {requestingPerms ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Video className="w-3.5 h-3.5 text-[#DFBE7D]" />}
                   <span>Retry Permissions</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nextCam = !camPermOn;
+                    if (previewStream && previewStream.getVideoTracks().some((t) => t.readyState === 'live')) {
+                      previewStream.getVideoTracks().forEach((t) => {
+                        t.enabled = nextCam;
+                      });
+                      setCamPermOn(nextCam);
+                    } else if (nextCam && typeof navigator?.mediaDevices?.getUserMedia === 'function') {
+                      await requestCameraAndMic();
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[#272A26] border border-white/15 text-[#F6F2E8] cursor-pointer"
+                >
+                  {camPermOn ? <Video className="w-3.5 h-3.5 text-[#DFBE7D]" /> : <VideoOff className="w-3.5 h-3.5 text-[#989586]" />}
+                  <span>{camPermOn ? 'Camera On' : 'Camera Off'}</span>
                 </button>
 
                 <button

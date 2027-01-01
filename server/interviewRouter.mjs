@@ -158,6 +158,13 @@ export async function handleInterviewRoutes({
         : null,
       aiCapabilities: {
         liveAiConfigured: Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+        neuralTtsConfigured: Boolean(
+          process.env.AZURE_SPEECH_KEY ||
+            process.env.GOOGLE_TTS_API_KEY ||
+            process.env.GEMINI_API_KEY ||
+            process.env.ELEVENLABS_API_KEY ||
+            process.env.OPENAI_API_KEY
+        ),
         providerLabel: process.env.GEMINI_API_KEY
           ? 'Gemini Live Engine'
           : process.env.OPENAI_API_KEY
@@ -208,12 +215,89 @@ export async function handleInterviewRoutes({
     });
   }
 
-  // 2b. AI Text-to-Speech Synthesis (OpenAI / ElevenLabs when configured, or clean browser en-IN voice handoff)
+  // 2b. AI Text-to-Speech Synthesis (Azure Neerja Neural / Google Cloud en-IN Neural2 / ElevenLabs / OpenAI / Browser en-IN fallback)
   if (method === 'POST' && pathname === '/api/interview/tts') {
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim().slice(0, 1500);
     if (!text) return sendJson(res, 400, { error: 'Text is required for TTS.' });
 
+    // 1. Azure AI Speech (en-IN-NeerjaNeural — natural, warm Indian English female)
+    const azureKey = process.env.AZURE_SPEECH_KEY;
+    const azureRegion = process.env.AZURE_SPEECH_REGION || 'centralindia';
+    const azureVoice = process.env.AZURE_SPEECH_VOICE || 'en-IN-NeerjaNeural';
+    if (azureKey) {
+      try {
+        const escaped = text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\.\s+/g, '. <break time="190ms"/> ')
+          .replace(/\?\s+/g, '? <break time="240ms"/> ');
+        const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-IN"><voice name="${azureVoice}"><mstts:express-as style="friendly" styledegree="0.85"><prosody rate="-3%" pitch="+1%">${escaped}</prosody></mstts:express-as></voice></speak>`;
+        const ttsRes = await fetch(`https://${azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+          method: 'POST',
+          headers: {
+            'Ocp-Apim-Subscription-Key': azureKey,
+            'Content-Type': 'application/ssml+xml',
+            'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+          },
+          body: ssml,
+        });
+        if (ttsRes.ok) {
+          const buf = Buffer.from(await ttsRes.arrayBuffer());
+          return sendJson(res, 200, {
+            mode: 'audio_base64',
+            provider: 'azure_neural',
+            mimeType: 'audio/mpeg',
+            audioBase64: buf.toString('base64'),
+          });
+        }
+      } catch {
+        // Fall through cleanly
+      }
+    }
+
+    // 2. Google Cloud Text-to-Speech (en-IN-Neural2-A / en-IN-Chirp3-HD-Aoede)
+    const googleTtsKey = process.env.GOOGLE_TTS_API_KEY || process.env.GEMINI_API_KEY;
+    if (googleTtsKey) {
+      try {
+        const gRes = await fetch(
+          `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(googleTtsKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: { text },
+              voice: {
+                languageCode: 'en-IN',
+                name: process.env.GOOGLE_TTS_VOICE || 'en-IN-Neural2-A',
+                ssmlGender: 'FEMALE',
+              },
+              audioConfig: {
+                audioEncoding: 'MP3',
+                speakingRate: 0.96,
+                pitch: 0.5,
+              },
+            }),
+          }
+        );
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          if (gData?.audioContent) {
+            return sendJson(res, 200, {
+              mode: 'audio_base64',
+              provider: 'google_neural_en_in',
+              mimeType: 'audio/mpeg',
+              audioBase64: gData.audioContent,
+            });
+          }
+        }
+      } catch {
+        // Fall through cleanly
+      }
+    }
+
+    // 3. ElevenLabs Neural TTS
     const elevenKey = process.env.ELEVENLABS_API_KEY;
     const elevenVoiceId = process.env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM';
     if (elevenKey) {
@@ -245,6 +329,7 @@ export async function handleInterviewRoutes({
       }
     }
 
+    // 4. OpenAI Neural TTS (gpt-4o-mini-tts)
     const openaiKey = process.env.OPENAI_API_KEY;
     if (openaiKey) {
       try {
@@ -258,7 +343,7 @@ export async function handleInterviewRoutes({
             model: 'gpt-4o-mini-tts',
             voice: 'nova',
             input: text,
-            instructions: 'Speak in warm, polite, clear, fluent English with a natural educated Indian accent, measured conversational cadence.',
+            instructions: 'Speak in warm, polite, clear, fluent English with a natural educated Indian female accent, measured conversational cadence, and natural breathing pauses.',
           }),
         });
         if (ttsRes.ok) {

@@ -25,7 +25,7 @@ import {
 } from '../../types/meridian';
 import { StateBanner } from '../ui/Primitives';
 import { InterviewerLiveState, InterviewerVideoStage } from './InterviewerVideoStage';
-import { aiSpeechController } from './aiSpeechController';
+import { aiSpeechController, VisemeFrame } from './aiSpeechController';
 import { PracticalWorkspace } from './PracticalWorkspace';
 import { EngineeringWhiteboard } from './EngineeringWhiteboard';
 
@@ -110,6 +110,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
 
   const [interviewerState, setInterviewerState] = useState<InterviewerLiveState>('ready');
   const [speechLevel, setSpeechLevel] = useState(0);
+  const [viseme, setViseme] = useState<VisemeFrame>({ open: 0, round: 0, wide: 0.35 });
   const [voiceLabel, setVoiceLabel] = useState('Ananya · Indian English Studio');
 
   const [answerDraft, setAnswerDraft] = useState('');
@@ -132,6 +133,8 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const spokenTurnRef = useRef<number>(0);
+  const streamRef = useRef<MediaStream | null>(initialStream);
+  streamRef.current = stream;
 
   const activeTurn = session.turns[session.turns.length - 1];
   const completedTurns = session.turns.filter((t) => t.answerText && t.evaluation);
@@ -141,14 +144,17 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
       if (!speakerOn || !text) {
         setInterviewerState(micMuted ? 'ready' : 'listening');
         setSpeechLevel(0);
+        setViseme({ open: 0, round: 0, wide: 0.35 });
         return;
       }
       void aiSpeechController.speak(text, true, {
         onVoiceInfo: (lbl) => setVoiceLabel(lbl),
         onStart: () => setInterviewerState('speaking'),
         onLevel: (lvl) => setSpeechLevel(lvl),
+        onViseme: (v) => setViseme(v),
         onEnd: () => {
           setSpeechLevel(0);
+          setViseme({ open: 0, round: 0, wide: 0.35 });
           setInterviewerState(micMuted ? 'ready' : 'listening');
         },
       });
@@ -164,7 +170,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
     }
   }, [activeTurn, speakText]);
 
-  // Detect Web Speech Recognition support and clean up media on unmount
+  // Ensure live webcam/mic stream is active on mount & clean up speech on unmount
   useEffect(() => {
     const supported =
       typeof window !== 'undefined' &&
@@ -174,16 +180,46 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
       );
     setSpeechRecSupported(supported);
 
+    let cancelled = false;
+    const ensureLiveMedia = async () => {
+      if (!initialCameraOn || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        return;
+      }
+      const cur = streamRef.current;
+      const hasLiveVid = cur?.getVideoTracks().some((t) => t.readyState === 'live');
+      if (hasLiveVid) {
+        cur?.getVideoTracks().forEach((t) => {
+          t.enabled = true;
+        });
+        return;
+      }
+      try {
+        const fresh = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: initialMicOn,
+        });
+        if (cancelled) {
+          fresh.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        setStream(fresh);
+        setCameraOn(true);
+      } catch {
+        setCameraOn(false);
+      }
+    };
+    void ensureLiveMedia();
+
     return () => {
+      cancelled = true;
       aiSpeechController.stop();
       try {
         recognitionRef.current?.stop();
       } catch {
         // ignore
       }
-      stream?.getTracks().forEach((tr) => tr.stop());
     };
-  }, [stream]);
+  }, [initialCameraOn, initialMicOn]);
 
   // Auto-scroll live transcript
   useEffect(() => {
@@ -292,21 +328,42 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
 
   const handleToggleCamera = async () => {
     const nextCam = !cameraOn;
-    if (stream && stream.getVideoTracks().length > 0) {
-      stream.getVideoTracks().forEach((tr) => {
-        tr.enabled = nextCam;
+    const liveVideoTracks = (stream?.getVideoTracks() || []).filter((t) => t.readyState === 'live');
+
+    if (!nextCam) {
+      liveVideoTracks.forEach((tr) => {
+        tr.enabled = false;
       });
-      setCameraOn(nextCam);
+      setCameraOn(false);
       return;
     }
 
-    if (nextCam && navigator.mediaDevices?.getUserMedia) {
+    if (liveVideoTracks.length > 0) {
+      liveVideoTracks.forEach((tr) => {
+        tr.enabled = true;
+      });
+      // Reassign new MediaStream wrapper reference so React effect re-binds cleanly
+      if (stream) {
+        setStream(new MediaStream(stream.getTracks()));
+      }
+      setCameraOn(true);
+      setRoomError('');
+      return;
+    }
+
+    if (navigator.mediaDevices?.getUserMedia) {
       try {
-        const camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: !micMuted });
-        setStream(camStream);
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false,
+        });
+        const existingAudio = (stream?.getAudioTracks() || []).filter((t) => t.readyState === 'live');
+        const combined = new MediaStream([...camStream.getVideoTracks(), ...existingAudio]);
+        setStream(combined);
         setCameraOn(true);
+        setRoomError('');
       } catch {
-        setRoomError('Camera permission denied or no camera device detected.');
+        setRoomError('Camera permission denied or no camera device detected. You can continue with audio or text.');
         setCameraOn(false);
       }
     } else {
@@ -351,6 +408,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
   const handleFinishCall = async () => {
     stopSpeechRecognition();
     aiSpeechController.stop();
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
     setCompleting(true);
     setInterviewerState('thinking');
     try {
@@ -407,6 +465,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
             onClick={() => {
               stopSpeechRecognition();
               aiSpeechController.stop();
+              streamRef.current?.getTracks().forEach((tr) => tr.stop());
               onPauseExit();
             }}
             className="px-3 py-1.5 rounded-xl text-[12px] font-medium bg-[#272A26] border border-[#DFBE7D]/25 text-[#CBC6B8] hover:text-[#F6F2E8] cursor-pointer"
@@ -531,12 +590,14 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
           <InterviewerVideoStage
             interviewerState={interviewerState}
             speechLevel={speechLevel}
+            viseme={viseme}
             voiceLabel={voiceLabel}
             domainName={session.domainName}
             candidateStream={stream}
             candidateName={candidateName}
             cameraOn={cameraOn}
             micOn={!micMuted}
+            onToggleCamera={() => void handleToggleCamera()}
           />
 
           {/* Video Call Control Bar */}
