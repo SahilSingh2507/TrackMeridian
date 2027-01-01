@@ -100,10 +100,10 @@ export const DomainCoverageView: React.FC<DomainCoverageViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id as typeof filterMode)}
-              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium border cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium border transition-colors cursor-pointer ${
                 filterMode === tab.id
-                  ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)] border-[var(--text-primary)]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                  ? 'practice-btn-primary'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-gold)]'
               }`}
             >
               {tab.label}
@@ -139,7 +139,7 @@ export const DomainCoverageView: React.FC<DomainCoverageViewProps> = ({
           return (
             <div
               key={entry.domainId}
-              className="m-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+              className="m-surface rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4 hover:border-[var(--border-gold)] transition-colors"
             >
               <div className="space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -237,7 +237,7 @@ export const DomainCoverageView: React.FC<DomainCoverageViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onLaunchTheoryDomain(entry.categoryId, entry.domainId)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] font-medium practice-btn-primary cursor-pointer"
                     >
                       <Target className="w-3.5 h-3.5" />
                       <span>Assess</span>
@@ -247,7 +247,7 @@ export const DomainCoverageView: React.FC<DomainCoverageViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onLaunchCodingDomain(entry.domainId)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] font-medium bg-[var(--accent-olive)] text-[#FCFBF8] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] font-medium bg-[var(--accent-olive)] border border-[var(--border-gold)] text-[#FCFBF8] hover:opacity-95 cursor-pointer"
                     >
                       <Code2 className="w-3.5 h-3.5" />
                       <span>Code</span>

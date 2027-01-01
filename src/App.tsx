@@ -268,10 +268,27 @@ export const App: React.FC = () => {
     session.authenticated &&
     !isDeveloperOrAdmin &&
     !session.profile?.profileCompleted;
+  const isPracticeArenaActive =
+    !showLaunch &&
+    sessionLoaded &&
+    session.authenticated &&
+    !needsProfileSetup &&
+    !editingProfile &&
+    activeModule === 'practice';
 
   return (
-    <div className="relative min-h-screen">
-      <StarryNightCanvas reducedMotion={preferences.reducedMotionOverride} />
+    <div
+      data-module={isPracticeArenaActive ? 'practice' : activeModule}
+      className="relative min-h-screen"
+    >
+      {isPracticeArenaActive ? (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 pointer-events-none select-none practice-arena-backdrop transition-colors duration-300"
+        />
+      ) : (
+        <StarryNightCanvas reducedMotion={preferences.reducedMotionOverride} />
+      )}
       <CursorAmbientOrb
         theme={preferences.theme}
         reducedMotion={preferences.reducedMotionOverride}

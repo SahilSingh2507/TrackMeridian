@@ -195,7 +195,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer self-start"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-medium practice-btn-primary cursor-pointer self-start"
           >
             <RotateCcw className="w-4 h-4" />
             Return to Section Dashboard
@@ -265,7 +265,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
 
         {/* Detailed Question Explanations */}
         <div className="space-y-4">
-          <h3 className="font-display text-[18px] font-semibold text-[#F4F7FF] drop-shadow-sm">
+          <h3 className="font-display text-[18px] font-semibold text-[var(--text-primary)]">
             Detailed Solutions &amp; Review
           </h3>
           {result.questions.map((q, idx) => (
@@ -410,7 +410,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
           <button
             type="button"
             onClick={onExit}
-            className="px-3.5 py-2 rounded-xl text-[13px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
+            className="px-3.5 py-2 rounded-xl text-[13px] font-medium practice-btn-secondary text-[var(--text-secondary)] cursor-pointer"
           >
             Pause &amp; Exit
           </button>
@@ -419,7 +419,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
             type="button"
             disabled={submitting}
             onClick={() => void handleSubmitAssessment()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium practice-btn-primary disabled:opacity-60 cursor-pointer"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Flag className="w-4 h-4" />}
             <span>{submitting ? 'Evaluating...' : 'Submit Assessment'}</span>
@@ -475,7 +475,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
                   onChange={(e) => handleNumericalChange(e.target.value)}
                   onBlur={handleNumericalBlur}
                   placeholder="Type numeric answer..."
-                  className="w-full px-4 py-3 rounded-2xl text-[15px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-olive)]"
+                  className="w-full px-4 py-3 rounded-2xl text-[15px] font-mono-tech practice-input"
                 />
                 <p className="text-[11.5px] text-[var(--text-muted)]">
                   Enter numbers only (decimals accepted where applicable).
@@ -496,8 +496,8 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
                       onClick={() => handleToggleMulti(idx)}
                       className={`w-full text-left p-4 rounded-2xl border text-[14px] flex items-center gap-3 transition-all cursor-pointer ${
                         chosen
-                          ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-olive)] font-medium'
-                          : 'bg-[var(--bg-canvas)]/60 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                          ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-gold)] shadow-[0_0_0_1px_var(--border-gold)] font-medium'
+                          : 'bg-[var(--bg-canvas)]/75 border-[var(--border-subtle)] hover:border-[var(--border-gold)]'
                       }`}
                     >
                       <span
@@ -528,8 +528,8 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
                       onClick={() => handleSelectSingle(idx)}
                       className={`w-full text-left p-4 rounded-2xl border text-[14px] flex items-center gap-3 transition-all cursor-pointer ${
                         chosen
-                          ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-olive)] font-medium'
-                          : 'bg-[var(--bg-canvas)]/60 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                          ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-gold)] shadow-[0_0_0_1px_var(--border-gold)] font-medium'
+                          : 'bg-[var(--bg-canvas)]/75 border-[var(--border-subtle)] hover:border-[var(--border-gold)]'
                       }`}
                     >
                       <span
@@ -568,7 +568,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
                   type="button"
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-medium practice-btn-secondary disabled:opacity-40 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Previous
@@ -577,7 +577,7 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
                   type="button"
                   disabled={currentIdx >= questions.length - 1}
                   onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-medium practice-btn-primary disabled:opacity-40 cursor-pointer"
                 >
                   Next
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -608,12 +608,12 @@ export const AssessmentRunner: React.FC<AssessmentRunnerProps> = ({
                   onClick={() => setCurrentIdx(idx)}
                   className={`h-9 rounded-xl text-[12.5px] font-mono-tech font-medium border transition-all cursor-pointer ${
                     isCurrent
-                      ? 'border-[var(--text-primary)] ring-2 ring-[var(--text-primary)]/20 bg-[var(--bg-surface)] font-bold'
+                      ? 'border-[var(--accent-gold)] ring-2 ring-[var(--accent-gold-soft)] bg-[var(--bg-surface)] font-bold text-[var(--text-primary)]'
                       : q.markedForReview
-                        ? 'bg-[var(--status-warning-bg)] border-[var(--status-warning)]/40 text-[var(--status-warning)]'
+                        ? 'bg-[var(--status-warning-bg)] border-[var(--status-warning)]/45 text-[var(--status-warning)]'
                         : filled
-                          ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-olive)]/50 text-[var(--accent-olive-strong)]'
-                          : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-olive)]/55 text-[var(--accent-olive-strong)]'
+                          : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-gold)]'
                   }`}
                 >
                   {idx + 1}

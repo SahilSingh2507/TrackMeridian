@@ -95,7 +95,7 @@ export const MEDIA_ASSET_MANIFEST: Record<MediaAssetId, MediaAssetSpec> = {
     desktopMp4: '/videos/practice-arena.mp4',
     mobileMp4: '/videos/practice-arena-mobile.mp4',
     webm: '/videos/practice-arena.webm',
-    posterSrc: '/images/practice-arena.jpg',
+    posterSrc: '/images/practice-arena-redesigned.jpg',
     liveActionAvailable: false,
     requiredSubject:
       'Original cartoon engineering students solving coding, electronics, and mechanical challenges.',

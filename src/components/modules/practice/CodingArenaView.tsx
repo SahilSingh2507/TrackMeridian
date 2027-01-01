@@ -241,10 +241,10 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-3 py-1.5 rounded-xl text-[12px] font-medium border cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-[12px] font-medium border transition-colors cursor-pointer ${
                   categoryFilter === cat
-                    ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)] border-[var(--text-primary)]'
-                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                    ? 'practice-btn-primary'
+                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-gold)]'
                 }`}
               >
                 {cat}
@@ -260,14 +260,14 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search problems or topics..."
-                className="pl-8 pr-3 py-1.5 rounded-xl text-[12.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] focus:outline-none focus:border-[var(--accent-olive)]"
+                className="pl-8 pr-3 py-1.5 rounded-xl text-[12.5px] practice-input"
               />
             </div>
 
             <select
               value={difficultyFilter}
               onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl text-[12.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+              className="px-3 py-1.5 rounded-xl text-[12.5px] practice-input"
             >
               <option value="All">All Difficulties</option>
               <option value="Beginner">Beginner</option>
@@ -278,7 +278,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
             <select
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl text-[12.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+              className="px-3 py-1.5 rounded-xl text-[12.5px] practice-input"
             >
               <option value="All">All Languages</option>
               <option value="python">Python</option>
@@ -302,8 +302,8 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                 onClick={() => void loadProblemDetail(p.id)}
                 className={`shrink-0 min-w-[220px] max-w-[260px] text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-olive)]'
-                    : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    ? 'bg-[var(--accent-olive-soft)] border-[var(--accent-gold)] shadow-[0_4px_14px_rgba(196,157,84,0.14)]'
+                    : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] hover:border-[var(--border-gold)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -347,7 +347,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                   onClick={() => setLeftTab('statement')}
                   className={`px-3 py-1.5 rounded-xl text-[12.5px] font-medium cursor-pointer ${
                     leftTab === 'statement'
-                      ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+                      ? 'practice-btn-primary'
                       : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
                   }`}
                 >
@@ -358,7 +358,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                   onClick={() => setLeftTab('submissions')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-medium cursor-pointer ${
                     leftTab === 'submissions'
-                      ? 'bg-[var(--text-primary)] text-[var(--bg-canvas)]'
+                      ? 'practice-btn-primary'
                       : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
                   }`}
                 >
@@ -497,7 +497,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                   <select
                     value={selectedLang}
                     onChange={(e) => handleLanguageChange(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl text-[13px] font-medium bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                    className="px-3 py-1.5 rounded-xl text-[13px] font-medium practice-input"
                   >
                     {activeProblem.supportedLanguages.map((lang) => (
                       <option key={lang} value={lang}>
@@ -537,7 +537,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                 spellCheck={false}
                 rows={15}
                 aria-label="Code editor"
-                className="w-full p-4 rounded-2xl text-[13px] leading-relaxed font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-olive)] resize-y"
+                className="w-full p-4 rounded-2xl text-[13px] leading-relaxed font-mono-tech practice-input resize-y"
               />
 
               {/* Custom Input + Run / Submit Controls */}
@@ -549,7 +549,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                         type="checkbox"
                         checked={useCustomInput}
                         onChange={(e) => setUseCustomInput(e.target.checked)}
-                        className="accent-[#78836B]"
+                        className="accent-[var(--accent-olive)]"
                       />
                       <span>Test with custom stdin input</span>
                     </label>
@@ -559,7 +559,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                         onChange={(e) => setCustomInput(e.target.value)}
                         rows={3}
                         placeholder="Enter custom test input..."
-                        className="w-full p-3 rounded-xl text-[12.5px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                        className="w-full p-3 rounded-xl text-[12.5px] font-mono-tech practice-input"
                       />
                     )}
                   </div>
@@ -574,7 +574,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                       type="button"
                       disabled={running || submitting}
                       onClick={() => void handleRunCode()}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium practice-btn-secondary disabled:opacity-50 cursor-pointer"
                     >
                       {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                       <span>{running ? 'Running...' : 'Run Code'}</span>
@@ -583,7 +583,7 @@ export const CodingArenaView: React.FC<CodingArenaViewProps> = ({
                       type="button"
                       disabled={running || submitting}
                       onClick={() => void handleSubmitSolution()}
-                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-[13px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-[13px] font-medium practice-btn-primary disabled:opacity-50 cursor-pointer"
                     >
                       {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                       <span>{submitting ? 'Judging...' : 'Submit Solution'}</span>

@@ -235,16 +235,18 @@ export const PracticeArenaDashboard: React.FC = () => {
   // If user is currently inside an active or just-submitted AssessmentRunner
   if (activeSession) {
     return (
-      <AssessmentRunner
-        initialSession={activeSession}
-        onExit={() => {
-          setActiveSession(null);
-          void loadArenaData();
-        }}
-        onCompleted={() => {
-          void loadArenaData();
-        }}
-      />
+      <div className="practice-arena-theme">
+        <AssessmentRunner
+          initialSession={activeSession}
+          onExit={() => {
+            setActiveSession(null);
+            void loadArenaData();
+          }}
+          onCompleted={() => {
+            void loadArenaData();
+          }}
+        />
+      </div>
     );
   }
 
@@ -252,18 +254,19 @@ export const PracticeArenaDashboard: React.FC = () => {
   const pers = overview?.personalization;
 
   return (
-    <div className="space-y-6 animate-fade-up">
-      {/* Arena Header with Animated Feature Visual */}
-      <div className="m-surface rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
-        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+    <div className="practice-arena-theme space-y-6 animate-fade-up">
+      {/* Arena Header with Redesigned Hero Visual */}
+      <div className="m-surface practice-hero-card rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
+        <div className="relative z-10 lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-olive-strong)]">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-gold-soft)] border border-[var(--border-gold)] text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-gold-strong)]">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-gold)]" />
               <span>MERIDIAN Multidisciplinary Practice Arena</span>
             </div>
-            <h1 className="font-display text-[26px] sm:text-[31px] font-semibold leading-tight">
+            <h1 className="font-display text-[26px] sm:text-[31px] font-semibold leading-tight text-[var(--text-primary)]">
               Adaptive Theory, Coding, Coverage &amp; Placement Readiness
             </h1>
+            <div className="h-[2px] w-24 rounded-full bg-gradient-to-r from-[var(--accent-gold)] via-[var(--accent-olive)] to-transparent" />
             <p className="text-[14px] text-[var(--text-secondary)] leading-relaxed">
               {pers?.primaryRoadmap
                 ? `Calibrated to your "${pers.primaryRoadmap.title}" roadmap${
@@ -278,10 +281,10 @@ export const PracticeArenaDashboard: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap gap-2 text-[12px] font-mono-tech">
-            <span className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]">
+            <span className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-gold)] text-[var(--text-primary)] shadow-xs">
               {m?.bankStats.theoryAndAptitudeCount ?? 0} Curated Questions
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]">
+            <span className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-gold)] text-[var(--text-primary)] shadow-xs">
               {m?.bankStats.codingProblemsCount ?? 0} Coding Challenges
             </span>
           </div>
@@ -294,15 +297,15 @@ export const PracticeArenaDashboard: React.FC = () => {
             imageSrc="/images/coding-arena.jpg"
             imageAlt="Animated MERIDIAN Coding Arena developer workspace"
             priority
-            className="lg:col-span-5 h-full min-h-[200px] lg:min-h-[235px]"
+            className="lg:col-span-5 h-full min-h-[200px] lg:min-h-[235px] border-t lg:border-t-0 lg:border-l border-[var(--border-gold)]"
           />
         ) : (
-          <div className="lg:col-span-5 w-full bg-[#090B1A] flex items-center justify-center overflow-hidden">
+          <div className="lg:col-span-5 w-full bg-[#1C1E1A] border-t lg:border-t-0 lg:border-l border-[var(--border-gold)] flex items-center justify-center overflow-hidden">
             <img
-              src="/images/practice-arena.jpg"
+              src="/images/practice-arena-redesigned.jpg"
               alt="Practice Arena — SRM University campus, students with TM branding, laptop, study books, and Practice Arena checklist"
               loading="eager"
-              className="w-full h-auto aspect-[1672/941] object-contain block"
+              className="w-full h-full aspect-[1334/734] object-cover block"
             />
           </div>
         )}
@@ -413,36 +416,40 @@ export const PracticeArenaDashboard: React.FC = () => {
                 key={card.id}
                 type="button"
                 onClick={() => setSection(card.id)}
-                className="m-surface m-surface-interactive rounded-3xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer"
+                className="group m-surface m-surface-interactive rounded-3xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer"
               >
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[var(--accent-olive-strong)]">
                       {card.eyebrow}
                     </span>
-                    {card.icon}
+                    <span className="w-8 h-8 rounded-xl bg-[var(--accent-gold-soft)] border border-[var(--border-gold)] flex items-center justify-center">
+                      {card.icon}
+                    </span>
                   </div>
-                  <h3 className="font-display text-[17px] font-semibold">{card.title}</h3>
+                  <h3 className="font-display text-[17px] font-semibold text-[var(--text-primary)]">{card.title}</h3>
                   <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
                     {card.desc}
                   </p>
                 </div>
-                <span className="text-[12.5px] font-semibold text-[var(--accent-olive-strong)]">
+                <span className="text-[12.5px] font-semibold text-[var(--accent-gold-strong)] group-hover:translate-x-0.5 transition-transform">
                   Open Section →
                 </span>
               </button>
             ))}
 
             {/* Weak Topics Card */}
-            <div className="m-surface rounded-3xl p-5 flex flex-col justify-between gap-3">
-              <div className="space-y-2">
+            <div className="m-surface rounded-3xl p-5 flex flex-col justify-between gap-3 border-[var(--border-gold)]/70">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[var(--status-warning)]">
                     Diagnostics
                   </span>
-                  <Flame className="w-4 h-4 text-[var(--status-warning)]" />
+                  <span className="w-8 h-8 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--border-gold)] flex items-center justify-center">
+                    <Flame className="w-4 h-4 text-[var(--status-warning)]" />
+                  </span>
                 </div>
-                <h3 className="font-display text-[17px] font-semibold">Weak Topics Watchlist</h3>
+                <h3 className="font-display text-[17px] font-semibold text-[var(--text-primary)]">Weak Topics Watchlist</h3>
                 {m && m.weakTopics.length > 0 ? (
                   <ul className="space-y-1.5 text-[12.5px]">
                     {m.weakTopics.map((w) => (
@@ -461,7 +468,7 @@ export const PracticeArenaDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSection('coverage')}
-                className="text-left text-[12.5px] font-semibold text-[var(--text-primary)] hover:underline cursor-pointer"
+                className="text-left text-[12.5px] font-semibold text-[var(--accent-olive-strong)] hover:text-[var(--accent-gold-strong)] hover:underline cursor-pointer"
               >
                 Inspect Full Coverage →
               </button>
@@ -472,7 +479,7 @@ export const PracticeArenaDashboard: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-6 m-surface rounded-3xl p-6 space-y-4">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[var(--accent-olive-strong)]" />
+                <Activity className="w-4 h-4 text-[var(--accent-gold-strong)]" />
                 <h3 className="font-display text-[17px] font-semibold">
                   Recommended Next Assessments
                 </h3>
@@ -486,11 +493,11 @@ export const PracticeArenaDashboard: React.FC = () => {
                   {overview.recommendations.map((rec) => (
                     <div
                       key={rec.id}
-                      className="p-4 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--border-gold)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-[10.5px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-olive-soft)] text-[var(--accent-olive-strong)]">
+                          <span className="text-[10.5px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-gold-soft)] border border-[var(--border-gold)] text-[var(--accent-gold-strong)]">
                             {rec.priority}
                           </span>
                           <span className="text-[14px] font-semibold">{rec.title}</span>
@@ -500,7 +507,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleRecommendationAction(rec)}
-                        className="shrink-0 px-3.5 py-2 rounded-xl text-[12px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] cursor-pointer"
+                        className="shrink-0 px-3.5 py-2 rounded-xl text-[12px] font-medium practice-btn-primary cursor-pointer"
                       >
                         {rec.actionLabel}
                       </button>
@@ -521,7 +528,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   {overview.recentHistory.map((h) => (
                     <div
                       key={h.id}
-                      className="p-4 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-2"
+                      className="p-4 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--border-gold)] transition-colors space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2 text-[13.5px]">
                         <div>
@@ -579,7 +586,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                     setTheoryDomain('');
                     setTheoryTopic('');
                   }}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
                 >
                   {theoryCategories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -599,7 +606,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                     setTheoryDomain(e.target.value);
                     setTheoryTopic('');
                   }}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
                 >
                   <option value="">All Domains in Department</option>
                   {theoryDomains.map((d) => (
@@ -617,7 +624,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                 <select
                   value={theoryTopic}
                   onChange={(e) => setTheoryTopic(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
                 >
                   <option value="">All Topics</option>
                   {theoryTopics.map((t) => (
@@ -635,7 +642,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                 <select
                   value={theoryDifficulty}
                   onChange={(e) => setTheoryDifficulty(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
                 >
                   <option value="All">All Levels (Adaptive)</option>
                   <option value="Beginner">Beginner</option>
@@ -655,7 +662,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   max={25}
                   value={theoryCount}
                   onChange={(e) => setTheoryCount(Number(e.target.value) || 5)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
                 />
               </div>
 
@@ -669,7 +676,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   max={120}
                   value={theoryMinutes}
                   onChange={(e) => setTheoryMinutes(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
                 />
               </div>
             </div>
@@ -677,7 +684,7 @@ export const PracticeArenaDashboard: React.FC = () => {
             <button
               type="submit"
               disabled={launching}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[14px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[14px] font-medium practice-btn-primary disabled:opacity-50 cursor-pointer"
             >
               {launching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
               <span>{launching ? 'Preparing Assessment...' : 'Start Theory Assessment'}</span>
@@ -690,7 +697,7 @@ export const PracticeArenaDashboard: React.FC = () => {
               {theoryDomains.map((d) => (
                 <div
                   key={d.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2"
+                  className="p-3.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] hover:border-[var(--border-gold)] transition-colors flex items-center justify-between gap-2"
                 >
                   <div>
                     <div className="text-[13px] font-semibold">{d.name}</div>
@@ -701,7 +708,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleLaunchTheory(undefined, { categoryId: d.categoryId, domainId: d.id })}
-                    className="px-3 py-1.5 rounded-xl text-[12px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl text-[12px] font-medium practice-btn-secondary cursor-pointer"
                   >
                     Quick Start
                   </button>
@@ -759,7 +766,7 @@ export const PracticeArenaDashboard: React.FC = () => {
               <select
                 value={mixMode}
                 onChange={(e) => setMixMode(e.target.value as typeof mixMode)}
-                className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
               >
                 <option value="random_practice">Random Practice</option>
                 <option value="timed_challenge">Timed Challenge</option>
@@ -779,7 +786,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   setMixIncludeDomains([]);
                   setMixExcludeDomains([]);
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
               >
                 <option value="all">Roadmap-Personalized / Cross-Discipline</option>
                 {theoryCategories.map((c) => (
@@ -797,7 +804,7 @@ export const PracticeArenaDashboard: React.FC = () => {
               <select
                 value={mixDifficulty}
                 onChange={(e) => setMixDifficulty(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                className="w-full px-3.5 py-2.5 rounded-xl text-[13.5px] practice-input"
               >
                 <option value="All">Mixed Difficulties</option>
                 <option value="Beginner">Beginner</option>
@@ -818,7 +825,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   max={35}
                   value={mixCount}
                   onChange={(e) => setMixCount(Number(e.target.value) || 10)}
-                  className="w-full px-3 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3 py-2.5 rounded-xl text-[13.5px] practice-input"
                 />
               </div>
               <div className="space-y-1.5">
@@ -831,7 +838,7 @@ export const PracticeArenaDashboard: React.FC = () => {
                   max={120}
                   value={mixMinutes}
                   onChange={(e) => setMixMinutes(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full px-3 py-2.5 rounded-xl text-[13.5px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)]"
+                  className="w-full px-3 py-2.5 rounded-xl text-[13.5px] practice-input"
                 />
               </div>
             </div>
@@ -858,10 +865,10 @@ export const PracticeArenaDashboard: React.FC = () => {
                           setMixExcludeDomains
                         )
                       }
-                      className={`px-3 py-1.5 rounded-full text-[12px] font-medium border cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[var(--accent-olive)] border-[var(--accent-olive)] text-[#FCFBF8]'
-                          : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                          ? 'bg-[var(--accent-olive)] border-[var(--border-gold)] text-[#FCFBF8] shadow-xs'
+                          : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-gold)]'
                       }`}
                     >
                       {d.name}
@@ -891,10 +898,10 @@ export const PracticeArenaDashboard: React.FC = () => {
                           setMixIncludeDomains
                         )
                       }
-                      className={`px-3 py-1.5 rounded-full text-[12px] font-medium border cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-colors cursor-pointer ${
                         excluded
                           ? 'bg-[var(--status-error-bg)] border-[var(--status-error)]/40 text-[var(--status-error)]'
-                          : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                          : 'bg-[var(--bg-canvas)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-gold)]'
                       }`}
                     >
                       {excluded ? `Excluded: ${d.name}` : d.name}
@@ -908,7 +915,7 @@ export const PracticeArenaDashboard: React.FC = () => {
           <button
             type="submit"
             disabled={launching}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[14px] font-medium bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[14px] font-medium practice-btn-primary disabled:opacity-50 cursor-pointer"
           >
             {launching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
             <span>{launching ? 'Building Mixed Challenge...' : 'Launch Mixed Challenge'}</span>

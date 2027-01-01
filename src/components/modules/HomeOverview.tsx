@@ -15,7 +15,7 @@ const MODULE_VISUALS: Partial<Record<ModuleId, { src: string; kind: FeatureVisua
   roadmap: { src: '/images/career-journey.jpg', kind: 'roadmap' },
   skills: { src: '/images/skill-intelligence.jpg', kind: 'skills' },
   learning: { src: '/images/learning-library.jpg', kind: 'learning' },
-  practice: { src: '/images/practice-arena.jpg', kind: 'practice' },
+  practice: { src: '/images/practice-arena-redesigned.jpg', kind: 'practice' },
   interview: { src: '/images/interview-studio.jpg', kind: 'interview' },
   projects: { src: '/images/project-lab.jpg', kind: 'projects' },
   placements: { src: '/images/workplace-hub.jpg', kind: 'placements' },
@@ -187,11 +187,11 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                 }`}
               >
                 {ws.id === 'practice' ? (
-                  <div className="h-40 w-full bg-[#090B1A] flex items-center justify-center overflow-hidden">
+                  <div className="h-40 w-full bg-[#1C1E1A] flex items-center justify-center overflow-hidden">
                     <img
-                      src="/images/practice-arena.jpg"
+                      src="/images/practice-arena-redesigned.jpg"
                       alt={ws.label}
-                      className="w-full h-full object-contain block"
+                      className="w-full h-full object-cover block transition-transform duration-700 ease-out group-hover:scale-[1.025]"
                     />
                   </div>
                 ) : CUSTOM_CARD_VISUALS[ws.id] ? (
