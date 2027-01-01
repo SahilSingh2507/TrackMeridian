@@ -17,11 +17,11 @@ interface InterviewerVideoStageProps {
   onToggleCamera?: () => void;
 }
 
-const ANANYA_FRAMES = {
-  base: '/images/ananya-base.jpg',
-  speakMid: '/images/ananya-speak-mid.jpg',
-  speakOpen: '/images/ananya-speak-open.jpg',
-  blink: '/images/ananya-blink.jpg',
+const TANYA_FRAMES = {
+  base: '/images/tanya-base.jpg',
+  speakMid: '/images/tanya-speak-mid.jpg',
+  speakOpen: '/images/tanya-speak-open.jpg',
+  blink: '/images/tanya-blink.jpg',
 };
 
 let offscreenPatchCanvas: HTMLCanvasElement | null = null;
@@ -152,18 +152,20 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const imgs: Record<keyof typeof ANANYA_FRAMES, HTMLImageElement> = {
+    const imgs: Record<keyof typeof TANYA_FRAMES, HTMLImageElement> = {
       base: new Image(),
       speakMid: new Image(),
       speakOpen: new Image(),
       blink: new Image(),
     };
-    (Object.keys(ANANYA_FRAMES) as (keyof typeof ANANYA_FRAMES)[]).forEach((k) => {
-      imgs[k].src = ANANYA_FRAMES[k];
+    (Object.keys(TANYA_FRAMES) as (keyof typeof TANYA_FRAMES)[]).forEach((k) => {
+      imgs[k].src = TANYA_FRAMES[k];
     });
 
     let rafId = 0;
     let smoothedOpen = 0;
+    let smoothedWide = 0.32;
+    let smoothedRound = 0;
     let nextBlinkAt = performance.now() + 2400;
     let blinkProgress = 0;
 
@@ -188,9 +190,17 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
         const lvl = levelRef.current;
         const t = now * 0.001;
 
-        const targetOpen =
-          st === 'speaking' ? Math.max(0.08, Math.min(1, vis.open * 0.72 + lvl * 0.45)) : 0;
-        smoothedOpen += (targetOpen - smoothedOpen) * 0.34;
+        const isSpeaking = st === 'speaking';
+        const targetOpen = isSpeaking
+          ? Math.max(0.02, Math.min(1, vis.open * 0.8 + lvl * 0.25))
+          : 0;
+        const targetWide = isSpeaking ? vis.wide : 0.32;
+        const targetRound = isSpeaking ? vis.round : 0;
+
+        const openLerp = targetOpen > smoothedOpen ? 0.58 : 0.52;
+        smoothedOpen += (targetOpen - smoothedOpen) * openLerp;
+        smoothedWide += (targetWide - smoothedWide) * 0.38;
+        smoothedRound += (targetRound - smoothedRound) * 0.38;
 
         // Natural blinking cadence
         if (now >= nextBlinkAt) {
@@ -255,14 +265,15 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
           drawFeatheredImagePatch(ctx, imgs.blink, blinkAlpha, dx, dy, dw, dh, 0.5, 0.345, 0.11, 0.048);
         }
 
-        // 3. Synchronized feathered mouth/jaw speech articulation
-        if (smoothedOpen > 0.04) {
+        // 3. Synchronized feathered phoneme-based mouth/jaw speech articulation
+        if (smoothedOpen > 0.03) {
           const midAlpha =
             smoothedOpen <= 0.55
-              ? Math.min(1, smoothedOpen / 0.45)
-              : Math.max(0, 1 - (smoothedOpen - 0.55) / 0.35);
+              ? Math.min(1, smoothedOpen / 0.42)
+              : Math.max(0, 1 - (smoothedOpen - 0.55) / 0.32);
           const openAlpha =
-            smoothedOpen > 0.35 ? Math.min(1, (smoothedOpen - 0.35) / 0.5) : 0;
+            smoothedOpen > 0.35 ? Math.min(1, (smoothedOpen - 0.35) / 0.45) : 0;
+          const mouthStretchScale = 1 + (smoothedWide - 0.35) * 0.09 - smoothedRound * 0.1;
 
           if (midAlpha > 0.01) {
             drawFeatheredImagePatch(
@@ -274,8 +285,8 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
               dw,
               dh,
               0.5,
-              0.512,
-              0.072,
+              0.502,
+              0.072 * mouthStretchScale,
               0.048
             );
           }
@@ -289,8 +300,8 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
               dw,
               dh,
               0.5,
-              0.516,
-              0.076,
+              0.506,
+              0.076 * mouthStretchScale,
               0.052
             );
           }
@@ -325,7 +336,7 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
 
   const stateBadge = {
     speaking: {
-      label: 'Ananya Speaking',
+      label: 'Tanya Speaking',
       dot: 'bg-[#DFBE7D]',
       pill: 'bg-[#DFBE7D]/20 border-[#DFBE7D]/55 text-[#F6F2E8]',
     },
@@ -356,7 +367,7 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
         {/* Photorealistic Live Animated Studio Interviewer Canvas */}
         <canvas
           ref={canvasRef}
-          aria-label="Ananya Rao, Principal Engineer live photorealistic AI interviewer feed"
+          aria-label="Tanya, Principal Engineer live photorealistic AI interviewer feed"
           className="w-full h-full block"
         />
 
@@ -365,7 +376,7 @@ export const InterviewerVideoStage: React.FC<InterviewerVideoStageProps> = ({
           <div className="px-3 py-1.5 rounded-full bg-[#181A17]/82 backdrop-blur-md border border-[#DFBE7D]/30 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#8EAB86] animate-pulse" />
             <span className="text-[12px] font-semibold text-[#F6F2E8]">
-              Ananya Rao · Principal Engineer
+              Tanya · Principal Engineer
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#181A17]/75 backdrop-blur-md border border-white/10 text-[11px] text-[#CBC6B8]">

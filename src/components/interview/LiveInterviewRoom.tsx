@@ -111,7 +111,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
   const [interviewerState, setInterviewerState] = useState<InterviewerLiveState>('ready');
   const [speechLevel, setSpeechLevel] = useState(0);
   const [viseme, setViseme] = useState<VisemeFrame>({ open: 0, round: 0, wide: 0.35 });
-  const [voiceLabel, setVoiceLabel] = useState('Ananya · Indian English Studio');
+  const [voiceLabel, setVoiceLabel] = useState('Tanya · British English Studio');
 
   const [answerDraft, setAnswerDraft] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
@@ -667,7 +667,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
             <div className="interview-room-card rounded-2xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#DFBE7D]">
-                  Ananya · Turn {activeTurn.turnNumber} ({activeTurn.difficulty})
+                  Tanya · Turn {activeTurn.turnNumber} ({activeTurn.difficulty})
                 </span>
                 <button
                   type="button"
@@ -726,7 +726,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
                     ) : (
                       <Send className="w-4 h-4" />
                     )}
-                    <span>{submittingTurn ? 'Ananya is Thinking…' : 'Send Answer'}</span>
+                    <span>{submittingTurn ? 'Tanya is Thinking…' : 'Send Answer'}</span>
                   </button>
                 </div>
               </div>
@@ -787,7 +787,7 @@ export const LiveInterviewRoom: React.FC<LiveInterviewRoomProps> = ({
                 <div key={t.turnNumber} className="space-y-2">
                   <div className="p-3 rounded-xl bg-[#272A26] border border-[#DFBE7D]/20 space-y-1">
                     <div className="flex justify-between text-[10.5px] font-semibold text-[#DFBE7D]">
-                      <span>ANANYA (AI)</span>
+                      <span>TANYA (AI)</span>
                       <span>{t.difficulty}</span>
                     </div>
                     <p className="text-[#F6F2E8] leading-relaxed">{t.questionPrompt}</p>

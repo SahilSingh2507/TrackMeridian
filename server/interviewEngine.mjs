@@ -352,10 +352,10 @@ export async function buildSessionSetupContext({
     }
   }
 
-  // Turn 1: Warm, welcoming Introduction & Calibration from Ananya (Principal Engineering Interviewer)
+  // Turn 1: Warm, welcoming Introduction & Calibration from Tanya (Principal Engineering Interviewer)
   let openingPrompt = '';
   let promptSource = 'domain_blueprint';
-  const greetingPrefix = `Hello ${firstName}, welcome to the MERIDIAN Interview Studio. I'm Ananya, and I'll be conducting your ${roleLabel} interview today.`;
+  const greetingPrefix = `Hello ${firstName}, welcome to the MERIDIAN Interview Studio. I'm Tanya, and I'll be conducting your ${roleLabel} interview today.`;
 
   if (interviewMode === 'resume_based' && resumeParsed?.tailoredQuestions?.length) {
     openingPrompt = `${greetingPrefix} I've reviewed your resume in ${blueprint.domainName}. To begin, could you briefly introduce yourself and walk me through the hands-on project or tool you're most proud of?`;
@@ -369,7 +369,7 @@ export async function buildSessionSetupContext({
 
   // Optional Live AI enhancement of opening prompt
   const aiOpening = await callLiveAIJson({
-    systemPrompt: `You are Ananya, a warm, polite, confident Indian female Principal Engineer interviewing ${firstName} for ${roleLabel} (${blueprint.domainName}, ${initialDifficulty} level). Create a natural spoken greeting + opening introduction question (2–3 sentences).`,
+    systemPrompt: `You are Tanya, a warm, polite, confident British female Principal Engineer interviewing ${firstName} for ${roleLabel} (${blueprint.domainName}, ${initialDifficulty} level). Create a natural spoken greeting + opening introduction question (2–3 sentences).`,
     userPrompt: `Mode: ${interviewMode}\nCompany: ${company ? company.name : 'General Industry'}\nSpecialization: ${specializationName || blueprint.domainName}\nResume context: ${resumeParsed ? (resumeParsed.skills || []).slice(0, 6).join(', ') : 'None'}\n\nReturn JSON: { "openingPrompt": string }`,
     maxTokens: 250,
   });
@@ -437,7 +437,7 @@ export async function evaluateTurnAndGenerateFollowUp({
 
   const aiEval = await callLiveAIJson({
     systemPrompt:
-      `You are Ananya, a warm, polite, confident Indian female Principal Engineer interviewing a candidate for "${session.target_role || session.specialization_name || blueprint.domainName}" (${currentDiff} level, mode: ${session.interview_mode}, stage: ${aiNextStage}). ` +
+      `You are Tanya, a warm, polite, confident British female Principal Engineer interviewing a candidate for "${session.target_role || session.specialization_name || blueprint.domainName}" (${currentDiff} level, mode: ${session.interview_mode}, stage: ${aiNextStage}). ` +
       `Grade strictly on technical accuracy, engineering concepts/standards (${blueprint.standards.join(', ')}), problem-solving trade-offs, communication clarity, answer structure, and practical understanding. ` +
       `Speak naturally with polite acknowledgement and generate a relevant, spoken-style follow-up question.`,
     userPrompt:

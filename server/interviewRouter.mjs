@@ -215,16 +215,16 @@ export async function handleInterviewRoutes({
     });
   }
 
-  // 2b. AI Text-to-Speech Synthesis (Azure Neerja Neural / Google Cloud en-IN Neural2 / ElevenLabs / OpenAI / Browser en-IN fallback)
+  // 2b. AI Text-to-Speech Synthesis (Azure Sonia Neural / Google Cloud en-GB Neural2 / ElevenLabs / OpenAI / Browser en-GB fallback)
   if (method === 'POST' && pathname === '/api/interview/tts') {
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim().slice(0, 1500);
     if (!text) return sendJson(res, 400, { error: 'Text is required for TTS.' });
 
-    // 1. Azure AI Speech (en-IN-NeerjaNeural — natural, warm Indian English female)
+    // 1. Azure AI Speech (en-GB-SoniaNeural — natural British English female)
     const azureKey = process.env.AZURE_SPEECH_KEY;
-    const azureRegion = process.env.AZURE_SPEECH_REGION || 'centralindia';
-    const azureVoice = process.env.AZURE_SPEECH_VOICE || 'en-IN-NeerjaNeural';
+    const azureRegion = process.env.AZURE_SPEECH_REGION || 'uksouth';
+    const azureVoice = process.env.AZURE_SPEECH_VOICE || 'en-GB-SoniaNeural';
     if (azureKey) {
       try {
         const escaped = text
@@ -233,7 +233,7 @@ export async function handleInterviewRoutes({
           .replace(/>/g, '&gt;')
           .replace(/\.\s+/g, '. <break time="190ms"/> ')
           .replace(/\?\s+/g, '? <break time="240ms"/> ');
-        const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-IN"><voice name="${azureVoice}"><mstts:express-as style="friendly" styledegree="0.85"><prosody rate="-3%" pitch="+1%">${escaped}</prosody></mstts:express-as></voice></speak>`;
+        const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-GB"><voice name="${azureVoice}"><mstts:express-as style="friendly" styledegree="0.85"><prosody rate="-2%" pitch="+1%">${escaped}</prosody></mstts:express-as></voice></speak>`;
         const ttsRes = await fetch(`https://${azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
           method: 'POST',
           headers: {
@@ -257,7 +257,7 @@ export async function handleInterviewRoutes({
       }
     }
 
-    // 2. Google Cloud Text-to-Speech (en-IN-Neural2-A / en-IN-Chirp3-HD-Aoede)
+    // 2. Google Cloud Text-to-Speech (en-GB-Neural2-A)
     const googleTtsKey = process.env.GOOGLE_TTS_API_KEY || process.env.GEMINI_API_KEY;
     if (googleTtsKey) {
       try {
@@ -269,8 +269,8 @@ export async function handleInterviewRoutes({
             body: JSON.stringify({
               input: { text },
               voice: {
-                languageCode: 'en-IN',
-                name: process.env.GOOGLE_TTS_VOICE || 'en-IN-Neural2-A',
+                languageCode: 'en-GB',
+                name: process.env.GOOGLE_TTS_VOICE || 'en-GB-Neural2-A',
                 ssmlGender: 'FEMALE',
               },
               audioConfig: {
@@ -286,7 +286,7 @@ export async function handleInterviewRoutes({
           if (gData?.audioContent) {
             return sendJson(res, 200, {
               mode: 'audio_base64',
-              provider: 'google_neural_en_in',
+              provider: 'google_neural_en_gb',
               mimeType: 'audio/mpeg',
               audioBase64: gData.audioContent,
             });
@@ -343,7 +343,7 @@ export async function handleInterviewRoutes({
             model: 'gpt-4o-mini-tts',
             voice: 'nova',
             input: text,
-            instructions: 'Speak in warm, polite, clear, fluent English with a natural educated Indian female accent, measured conversational cadence, and natural breathing pauses.',
+            instructions: 'Speak in warm, polite, clear, fluent British English with a natural educated British female accent, friendly Principal Engineer tone, and natural conversational pauses.',
           }),
         });
         if (ttsRes.ok) {
@@ -362,8 +362,8 @@ export async function handleInterviewRoutes({
 
     return sendJson(res, 200, {
       mode: 'browser_speech',
-      preferredLang: 'en-IN',
-      voicePersona: 'Ananya (Indian English Female)',
+      preferredLang: 'en-GB',
+      voicePersona: 'Tanya (British English Female)',
     });
   }
 

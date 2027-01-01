@@ -427,7 +427,7 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
               </span>
             </div>
             <h2 className="font-display text-[24px] sm:text-[29px] font-semibold leading-tight text-[var(--text-primary)]">
-              Live Video Interviews with Ananya Across Every Engineering Discipline
+              Live Video Interviews with Tanya Across Every Engineering Discipline
             </h2>
             <p className="text-[14px] leading-relaxed text-[var(--text-secondary)] max-w-2xl">
               Step into a realistic video interview room with synchronized voice, live speech-to-text, camera preview, adaptive follow-ups, coding/numerical labs, and engineering whiteboards.
@@ -472,7 +472,7 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
                 Studio Green Room · Camera &amp; Microphone Check
               </div>
               <h3 className="font-display text-[20px] font-semibold text-[#F6F2E8]">
-                Prepare to Join Ananya Rao in the Interview Room
+                Prepare to Join Tanya in the Interview Room
               </h3>
             </div>
             <button
@@ -513,13 +513,13 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
             <div className="lg:col-span-6 space-y-4">
               <p className="text-[13px] text-[#CBC6B8] leading-relaxed">
                 {permStatusMsg ||
-                  'Grant camera and microphone access so Ananya can hear your spoken answers in real time and show your live self-view.'}
+                  'Grant camera and microphone access so Tanya can hear your spoken answers in real time and show your live self-view.'}
               </p>
 
               {!config?.aiCapabilities.neuralTtsConfigured && (
                 <div className="p-3 rounded-xl bg-[#272A26]/90 border border-[#DFBE7D]/25 text-[11.5px] text-[#CBC6B8] leading-relaxed">
-                  <span className="font-semibold text-[#DFBE7D]">Indian English Neural Voice Note:</span>{' '}
-                  No cloud neural TTS key is set in <code className="font-mono-tech">.env</code> yet, so browser speech synthesis will be used. For natural Indian English neural voice (e.g., <span className="font-mono-tech">en-IN-NeerjaNeural</span>), configure <code className="font-mono-tech">AZURE_SPEECH_KEY</code>, <code className="font-mono-tech">GOOGLE_TTS_API_KEY</code>, <code className="font-mono-tech">ELEVENLABS_API_KEY</code>, or <code className="font-mono-tech">OPENAI_API_KEY</code> in <code className="font-mono-tech">.env</code>.
+                  <span className="font-semibold text-[#DFBE7D]">British English Neural Voice Note:</span>{' '}
+                  No cloud neural TTS key is set in <code className="font-mono-tech">.env</code> yet, so browser speech synthesis will be used. For cloud neural British English voice (e.g., <span className="font-mono-tech">en-GB-SoniaNeural</span>), configure <code className="font-mono-tech">AZURE_SPEECH_KEY</code>, <code className="font-mono-tech">GOOGLE_TTS_API_KEY</code>, <code className="font-mono-tech">ELEVENLABS_API_KEY</code>, or <code className="font-mono-tech">OPENAI_API_KEY</code> in <code className="font-mono-tech">.env</code>.
                 </div>
               )}
 
@@ -575,7 +575,7 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
                   onClick={() => {
                     setTestingSpeaker(true);
                     void aiSpeechController.speak(
-                      `Hello ${candidateName.split(' ')[0]}, I'm Ananya. My Indian English studio voice is ready whenever you'd like to begin.`,
+                      `Hello ${candidateName.split(' ')[0]}, I'm Tanya. My British English studio voice is ready whenever you'd like to begin.`,
                       true,
                       { onEnd: () => setTestingSpeaker(false) }
                     );
@@ -583,7 +583,7 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12.5px] font-medium bg-[#272A26] border border-[#DFBE7D]/30 text-[#DFBE7D] cursor-pointer"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                  <span>{testingSpeaker ? 'Speaking…' : 'Test Ananya’s Voice'}</span>
+                  <span>{testingSpeaker ? 'Speaking…' : 'Test Tanya’s Voice'}</span>
                 </button>
               </div>
 
@@ -785,7 +785,7 @@ export const AIInterviewStudioDashboard: React.FC<AIInterviewStudioDashboardProp
                     onChange={(e) => setVoiceEnabled(e.target.checked)}
                     className="accent-[var(--accent-olive)]"
                   />
-                  <span>Enable Ananya’s Spoken Indian-English Voice</span>
+                  <span>Enable Tanya’s Spoken British-English Voice</span>
                 </label>
 
                 <button
